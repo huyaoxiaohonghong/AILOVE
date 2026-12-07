@@ -1,89 +1,101 @@
 /* ==========================================================================
-   AILOVE Design System Tokens — UI UX Pro Max (Warm Editorial × Precision)
-   Single Source of Truth: design-system/MASTER.md
+   AILOVE Design System Tokens — Warm Editorial Atelier (Synced with Stitch)
+   Theme: Sunlit Warm Silk Alabaster × Velvet Rose × Precision Trust Console
+   Stitch Asset: assets/1d28176e7ec24843ae8a913f882d91df
    ========================================================================== */
 
 :root {
-  /* Surfaces (Warm Silk Alabaster Daylight) */
-  --ailove-canvas: #f7f4f1;
-  --ailove-subtle: #fbf9f7;
+  /* Surface & Canvas (Unified across Web & MiniProgram) */
+  --ailove-canvas: #fcf9f6;
   --ailove-surface: #ffffff;
-  --ailove-surface-hover: #faf6f3;
-  --ailove-border: rgba(26, 22, 29, 0.08);
-  --ailove-border-strong: rgba(26, 22, 29, 0.14);
+  --ailove-surface-low: #f6f3f0;
+  --ailove-surface-elevated: #ffffff;
+  --ailove-subtle: #f6f3f0;
+  --ailove-well: #f0edea;
+  --ailove-sidebar: #ffffff;
+  --ailove-border: rgba(225, 190, 192, 0.42);
+  --ailove-border-neutral: rgba(28, 28, 26, 0.08);
+  --ailove-border-strong: rgba(162, 15, 57, 0.24);
 
-  /* Ink Hierarchy (Warm Obsidian) */
-  --ailove-ink-primary: #1a161d;
-  --ailove-ink-secondary: #524b57;
-  --ailove-ink-muted: #847c8a;
+  /* Editorial Ink Hierarchy */
+  --ailove-ink-primary: #1c1c1a;
+  --ailove-ink-secondary: #594043;
+  --ailove-ink-muted: #8d7072;
 
-  /* Brand Palette (Rose-Coral + Warm Amber) */
-  --ailove-brand-50: #fff1f4;
-  --ailove-brand-100: #ffe0e7;
-  --ailove-brand-200: #fec3d2;
-  --ailove-brand-500: #e14b68;
-  --ailove-brand-600: #c83553;
-  --ailove-brand-700: #a52540;
-  --ailove-accent-amber: #d97706;
-  --ailove-accent-amber-bg: #fffbeb;
+  /* Velvet Burgundy-Rose Brand Scale */
+  --ailove-brand-50: #fff1f3;
+  --ailove-brand-100: #ffe4e8;
+  --ailove-brand-200: #ffdadc;
+  --ailove-brand-400: #c42e4f;
+  --ailove-brand-500: #b42145;
+  --ailove-brand-600: #a20f39;
+  --ailove-brand-700: #7e0b2b;
 
-  /* Semantic Status */
-  --ailove-success: #0d8a67;
-  --ailove-success-bg: #ecfdf5;
-  --ailove-success-border: #a7f3d0;
-  --ailove-warning: #b45309;
-  --ailove-warning-bg: #fffbeb;
-  --ailove-warning-border: #fde68a;
-  --ailove-danger: #be123c;
+  /* Companion Editorial Accents */
+  --ailove-accent-amber: #8b5000;
+  --ailove-accent-amber-bg: #fff3e4;
+  --ailove-accent-amber-chip: #ffdcbe;
+
+  /* Functional Semantics */
+  --ailove-success: #005d43;
+  --ailove-success-bg: #e8fbf3;
+  --ailove-success-border: #92f6cd;
+  --ailove-warning: #8b5000;
+  --ailove-warning-bg: #fff6e8;
+  --ailove-warning-border: #ffd6a5;
+  --ailove-danger: #ba1a1a;
   --ailove-danger-bg: #fff1f2;
   --ailove-danger-border: #fecdd3;
-  --ailove-info: #475569;
-  --ailove-info-bg: #f1f5f9;
+  --ailove-info: #594043;
+  --ailove-info-bg: #f0edea;
 
-  /* Typography */
-  --ailove-font-display:
-    'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', 'Inter', -apple-system, BlinkMacSystemFont,
-    sans-serif;
-  --ailove-font-sans:
-    'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, sans-serif;
-  --ailove-font-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Typography — Editorial Serif Display × Geometric Sans Body × Tabular Mono */
+  --ailove-font-editorial: 'Newsreader', 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+  --ailove-font-display: 'Plus Jakarta Sans', 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --ailove-font-body: 'Plus Jakarta Sans', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --ailove-font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Geometry & Elevation */
+  /* Geometry (Stitch ROUND_TWELVE) */
   --ailove-radius-sm: 8px;
   --ailove-radius-md: 12px;
-  --ailove-radius-lg: 16px;
-  --ailove-radius-xl: 22px;
-  --ailove-shadow-card:
-    0 1px 2px rgba(26, 22, 29, 0.04), 0 8px 24px -14px rgba(26, 22, 29, 0.08);
-  --ailove-shadow-elevated:
-    0 18px 46px -12px rgba(26, 22, 29, 0.14), 0 2px 8px rgba(26, 22, 29, 0.04);
-  --ailove-shadow-brand: 0 10px 22px -8px rgba(200, 53, 83, 0.42);
+  --ailove-radius-lg: 18px;
+  --ailove-radius-xl: 24px;
+  --ailove-radius-pill: 999px;
+
+  /* Warm Ambient Elevation */
+  --ailove-shadow-card: 0 1px 2px rgba(28, 28, 26, 0.03), 0 8px 24px -8px rgba(89, 64, 67, 0.06);
+  --ailove-shadow-elevated: 0 16px 48px -12px rgba(28, 28, 26, 0.1), 0 4px 14px -4px rgba(162, 15, 57, 0.06);
+  --ailove-shadow-brand: 0 8px 22px -6px rgba(162, 15, 57, 0.34);
 
   /* Motion */
   --ailove-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* Element Plus Semantic Overrides */
-  --el-color-primary: #c83553;
-  --el-color-primary-light-3: #e1647e;
-  --el-color-primary-light-5: #eb90a3;
-  --el-color-primary-light-7: #f4bcc8;
-  --el-color-primary-light-8: #f9d4dc;
-  --el-color-primary-light-9: #fff1f4;
-  --el-color-primary-dark-2: #a52540;
-  --el-color-success: #0d8a67;
-  --el-color-warning: #d97706;
-  --el-color-danger: #be123c;
-  --el-color-info: #64748b;
-  --el-text-color-primary: #1a161d;
-  --el-text-color-regular: #524b57;
-  --el-text-color-secondary: #847c8a;
-  --el-border-color: rgba(26, 22, 29, 0.11);
-  --el-border-color-light: rgba(26, 22, 29, 0.07);
-  --el-border-color-lighter: rgba(26, 22, 29, 0.05);
-  --el-fill-color-light: #faf6f3;
-  --el-fill-color-lighter: #fbf9f7;
-  --el-bg-color-page: #f7f4f1;
-  --el-border-radius-base: 9px;
-  --el-border-radius-small: 7px;
-  --el-font-family: var(--ailove-font-sans);
+  /* Element Plus Theme Bridge */
+  --el-color-primary: #a20f39;
+  --el-color-primary-light-3: #c42e4f;
+  --el-color-primary-light-5: #dc6780;
+  --el-color-primary-light-7: #f2b4c1;
+  --el-color-primary-light-8: #ffdadc;
+  --el-color-primary-light-9: #fff1f3;
+  --el-color-primary-dark-2: #7e0b2b;
+
+  --el-color-success: #005d43;
+  --el-color-warning: #b45309;
+  --el-color-danger: #ba1a1a;
+  --el-color-info: #594043;
+
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #fcf9f6;
+  --el-bg-color-overlay: #ffffff;
+  --el-fill-color-light: #f6f3f0;
+  --el-fill-color-lighter: #faf7f4;
+  --el-text-color-primary: #1c1c1a;
+  --el-text-color-regular: #594043;
+  --el-text-color-secondary: #8d7072;
+  --el-border-color: rgba(225, 190, 192, 0.55);
+  --el-border-color-light: rgba(225, 190, 192, 0.38);
+  --el-border-color-lighter: rgba(28, 28, 26, 0.06);
+  --el-border-radius-base: 12px;
+  --el-border-radius-small: 8px;
+  --el-font-family: var(--ailove-font-body);
 }

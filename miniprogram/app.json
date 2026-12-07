@@ -9,15 +9,15 @@
     "pages/love-profile/love-profile"
   ],
   "window": {
-    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarBackgroundColor": "#fcf9f6",
     "navigationBarTitleText": "AILOVE",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#faf7f8",
+    "backgroundColor": "#fcf9f6",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
-    "color": "#8c8291",
-    "selectedColor": "#c83553",
+    "color": "#8d7072",
+    "selectedColor": "#a20f39",
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [

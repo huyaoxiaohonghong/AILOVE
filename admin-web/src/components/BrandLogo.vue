@@ -34,12 +34,12 @@ withDefaults(
 
 <style scoped>
 .brand-mark {
-  background: linear-gradient(135deg, #e14b68 0%, #c83553 58%, #d97706 135%);
+  background: linear-gradient(135deg, #c42e4f 0%, #a20f39 68%, #c97a16 145%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 6px 16px -4px rgba(200, 53, 83, 0.45);
+  box-shadow: 0 6px 18px -4px rgba(162, 15, 57, 0.42);
 }
 
 .brand-svg {

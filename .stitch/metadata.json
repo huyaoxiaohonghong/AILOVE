@@ -1,0 +1,53 @@
+{
+  "projectId": "4462503942879715079",
+  "projectName": "projects/4462503942879715079",
+  "title": "AILOVE — Warm Editorial AI & Console",
+  "designSystem": {
+    "assetId": "1d28176e7ec24843ae8a913f882d91df",
+    "resourceName": "assets/1d28176e7ec24843ae8a913f882d91df",
+    "displayName": "AILOVE — Warm Editorial Atelier",
+    "uploadedDesignMdScreenId": "15714764256024537542"
+  },
+  "screens": [
+    {
+      "key": "dashboard",
+      "id": "454a77dca29b4513ab2ef7689945eee9",
+      "title": "AILOVE 系统控制台",
+      "deviceType": "DESKTOP",
+      "html": ".stitch/designs/dashboard.html",
+      "screenshot": ".stitch/designs/dashboard.png"
+    },
+    {
+      "key": "ai-workbench",
+      "id": "dd5185f1f638468b91062d0525050706",
+      "title": "LangChain AI 工作台",
+      "deviceType": "DESKTOP",
+      "html": ".stitch/designs/ai-workbench.html",
+      "screenshot": ".stitch/designs/ai-workbench.png"
+    },
+    {
+      "key": "login",
+      "id": "2acd42ec42df4d409fa98a8accc6bfdd",
+      "title": "AILOVE 桌面端登录与认证页",
+      "deviceType": "DESKTOP",
+      "html": ".stitch/designs/login.html",
+      "screenshot": ".stitch/designs/login.png"
+    },
+    {
+      "key": "miniprogram-home",
+      "id": "b5a5510157d14b509746657e54d4d54d",
+      "title": "AILOVE 微信小程序首页",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/miniprogram-home.html",
+      "screenshot": ".stitch/designs/miniprogram-home.png"
+    },
+    {
+      "key": "miniprogram-chat",
+      "id": "542fe7811de044fe8dca2668f4a702ff",
+      "title": "AILOVE 微信小程序对话页",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/miniprogram-chat.html",
+      "screenshot": ".stitch/designs/miniprogram-chat.png"
+    }
+  ]
+}

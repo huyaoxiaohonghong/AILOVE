@@ -814,19 +814,19 @@ function fillDefaultAdmin() {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 28px 20px;
+  padding: 32px 20px;
   background:
-    radial-gradient(circle at 12% 14%, rgba(225, 75, 104, 0.08), transparent 40%),
-    radial-gradient(circle at 88% 82%, rgba(217, 119, 6, 0.08), transparent 42%),
+    radial-gradient(circle at 12% 16%, rgba(196, 46, 79, 0.07), transparent 42%),
+    radial-gradient(circle at 88% 84%, rgba(201, 122, 22, 0.07), transparent 44%),
     var(--ailove-canvas);
 }
 
 .auth-frame {
   width: 100%;
-  max-width: 1020px;
-  min-height: 610px;
+  max-width: 1040px;
+  min-height: 620px;
   display: grid;
-  grid-template-columns: 1.06fr 1fr;
+  grid-template-columns: 1.05fr 1fr;
   background: var(--ailove-surface);
   border-radius: var(--ailove-radius-xl);
   border: 1px solid var(--ailove-border);
@@ -834,12 +834,12 @@ function fillDefaultAdmin() {
   overflow: hidden;
 }
 
-/* 左侧暖黑曜石品牌叙事面板 */
+/* 左侧暖黑曜石品牌叙事面板（对齐 Stitch Nocturne Editorial） */
 .brand-panel {
   position: relative;
-  background: linear-gradient(155deg, #211924 0%, #17121a 60%, #24171d 100%);
+  background: linear-gradient(155deg, #21151b 0%, #161114 58%, #201417 100%);
   color: #faf7f5;
-  padding: 40px 38px;
+  padding: 44px 40px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -849,22 +849,22 @@ function fillDefaultAdmin() {
 .ambient-glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(68px);
+  filter: blur(74px);
   pointer-events: none;
 }
 
 .glow-rose {
-  width: 280px;
-  height: 280px;
-  background: rgba(225, 75, 104, 0.28);
+  width: 300px;
+  height: 300px;
+  background: rgba(162, 15, 57, 0.34);
   top: -70px;
   right: -60px;
 }
 
 .glow-amber {
-  width: 240px;
-  height: 240px;
-  background: rgba(217, 119, 6, 0.2);
+  width: 250px;
+  height: 250px;
+  background: rgba(201, 122, 22, 0.18);
   bottom: -60px;
   left: -40px;
 }
@@ -886,16 +886,17 @@ function fillDefaultAdmin() {
 }
 
 .wordmark {
-  font-family: var(--ailove-font-display);
-  font-size: 20px;
+  font-family: var(--ailove-font-editorial);
+  font-size: 21px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: #ffffff;
 }
 
 .wordmark-sub {
-  font-size: 11.5px;
-  color: rgba(250, 247, 245, 0.6);
+  font-family: var(--ailove-font-mono);
+  font-size: 11px;
+  color: rgba(250, 247, 245, 0.62);
   letter-spacing: 0.04em;
   margin-top: 2px;
 }
@@ -904,18 +905,18 @@ function fillDefaultAdmin() {
   display: inline-block;
   font-size: 11.5px;
   font-weight: 500;
-  color: #fec3d2;
-  background: rgba(225, 75, 104, 0.16);
-  border: 1px solid rgba(254, 195, 210, 0.24);
-  padding: 4px 12px;
+  color: #ffdadc;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 218, 220, 0.18);
+  padding: 5px 13px;
   border-radius: 999px;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .editorial-copy h1 {
   margin: 0 0 14px;
-  font-family: var(--ailove-font-display);
-  font-size: 29px;
+  font-family: var(--ailove-font-editorial);
+  font-size: 31px;
   font-weight: 700;
   line-height: 1.32;
   letter-spacing: -0.02em;
@@ -923,8 +924,8 @@ function fillDefaultAdmin() {
 }
 
 .editorial-copy h1 em {
-  font-style: normal;
-  background: linear-gradient(90deg, #ff8ba0, #fbbf24);
+  font-style: italic;
+  background: linear-gradient(95deg, #ffb2be 0%, #ffd0b0 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1005,17 +1006,17 @@ function fillDefaultAdmin() {
 
 .form-head h2 {
   margin: 0;
-  font-family: var(--ailove-font-display);
-  font-size: 24px;
+  font-family: var(--ailove-font-editorial);
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ailove-ink-primary);
 }
 
 .form-head p {
-  margin: 8px 0 22px;
+  margin: 8px 0 24px;
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.58;
   color: var(--ailove-ink-muted);
 }
 
@@ -1024,17 +1025,17 @@ function fillDefaultAdmin() {
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   padding: 4px;
-  background: var(--ailove-canvas);
+  background: var(--ailove-well);
   border: 1px solid var(--ailove-border);
-  border-radius: 12px;
-  margin-bottom: 22px;
+  border-radius: 14px;
+  margin-bottom: 24px;
 }
 
 .seg-btn {
   border: none;
   background: transparent;
-  padding: 9px 12px;
-  border-radius: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--ailove-ink-secondary);
@@ -1044,9 +1045,9 @@ function fillDefaultAdmin() {
 
 .seg-btn.is-active {
   background: #ffffff;
-  color: var(--ailove-brand-600);
+  color: var(--ailove-ink-primary);
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(26, 22, 29, 0.08);
+  box-shadow: 0 2px 8px rgba(28, 28, 26, 0.08);
 }
 
 .auth-form :deep(.el-form-item__label) {

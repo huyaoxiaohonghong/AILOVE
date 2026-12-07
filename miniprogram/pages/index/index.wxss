@@ -3,9 +3,9 @@
   align-items: center;
   gap: 10rpx;
   padding: 14rpx 20rpx;
-  border-radius: 16rpx;
-  background: #fff5f6;
-  border: 1rpx solid #f6ccd5;
+  border-radius: 18rpx;
+  background: #fff4f6;
+  border: 1rpx solid #f3ccd5;
   margin-bottom: 20rpx;
 }
 
@@ -16,17 +16,19 @@
 
 .notice-text {
   font-size: 23rpx;
-  color: #9e2440;
+  color: #8f1434;
   line-height: 1.45;
 }
 
+/* 暖珍珠编辑风 Hero 卡片（对齐 Stitch 微信小程序首页） */
 .hero-card {
-  background: linear-gradient(135deg, #d84361 0%, #c83553 60%, #a82745 100%);
-  color: #ffffff;
-  border-radius: 28rpx;
-  padding: 28rpx 28rpx 26rpx;
-  margin-bottom: 20rpx;
-  box-shadow: 0 12rpx 30rpx rgba(200, 53, 83, 0.24);
+  background: linear-gradient(142deg, #ffffff 42%, #fff2f5 84%, #ffe9ef 100%);
+  color: #1c1c1a;
+  border-radius: 30rpx;
+  padding: 30rpx 28rpx 28rpx;
+  margin-bottom: 22rpx;
+  border: 1rpx solid #f2dce2;
+  box-shadow: 0 12rpx 32rpx rgba(162, 15, 57, 0.06);
 }
 
 .hero-top-row {
@@ -34,37 +36,40 @@
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  margin-bottom: 14rpx;
+  margin-bottom: 18rpx;
 }
 
 .hero-brand-pill {
   font-size: 21rpx;
   font-weight: 600;
-  padding: 5rpx 16rpx;
+  padding: 6rpx 18rpx;
   border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.2);
+  background: #ffe6ec;
+  color: #a20f39;
 }
 
 .hero-quota-pill {
   font-size: 21rpx;
-  padding: 5rpx 14rpx;
+  padding: 6rpx 16rpx;
   border-radius: 999rpx;
-  background: rgba(29, 23, 32, 0.18);
-  color: #ffe8ee;
+  background: #f4efec;
+  color: #594043;
 }
 
 .hero-title {
-  font-size: 40rpx;
+  font-size: 42rpx;
   font-weight: 700;
-  margin-bottom: 8rpx;
+  color: #1c1c1a;
+  margin-bottom: 10rpx;
   letter-spacing: 0.4rpx;
+  line-height: 1.28;
 }
 
 .hero-desc {
-  font-size: 24rpx;
-  line-height: 1.55;
-  color: rgba(255, 245, 247, 0.9);
-  margin-bottom: 22rpx;
+  font-size: 25rpx;
+  line-height: 1.58;
+  color: #594043;
+  margin-bottom: 26rpx;
 }
 
 .hero-actions {
@@ -77,7 +82,7 @@
 .hero-btn-outline {
   flex: 1;
   width: 0;
-  height: 76rpx;
+  height: 78rpx;
   border-radius: 999rpx;
   font-size: 26rpx;
   font-weight: 600;
@@ -85,14 +90,15 @@
 }
 
 .hero-btn-solid {
-  background: #ffffff;
-  color: #c83553;
+  background: linear-gradient(135deg, #c42e4f 0%, #a20f39 100%);
+  color: #ffffff;
+  box-shadow: 0 8rpx 20rpx rgba(162, 15, 57, 0.24);
 }
 
 .hero-btn-outline {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  border: 1rpx solid rgba(255, 255, 255, 0.42);
+  background: #fff4f6;
+  color: #a20f39;
+  border: 1rpx solid #f1cbd5;
 }
 
 .error-card {
@@ -108,33 +114,33 @@
 
 .error-text {
   font-size: 23rpx;
-  color: #be123c;
+  color: #ba1a1a;
   flex: 1;
 }
 
 .error-retry {
   font-size: 24rpx;
   font-weight: 600;
-  color: #c83553;
+  color: #a20f39;
   margin-left: 16rpx;
 }
 
 .invite-lock-card {
   margin-bottom: 20rpx;
-  border: 1rpx solid #f5c2cd;
+  border: 1rpx solid #f2c6d1;
   background: linear-gradient(135deg, #fff7f9 0%, #ffffff 100%);
 }
 
 .invite-lock-title {
   font-size: 29rpx;
   font-weight: 700;
-  color: #a92442;
+  color: #a20f39;
   margin-bottom: 6rpx;
 }
 
 .invite-lock-desc {
   font-size: 23rpx;
-  color: #6b5f70;
+  color: #594043;
   line-height: 1.5;
   margin-bottom: 16rpx;
 }
@@ -152,7 +158,7 @@
   padding: 0 20rpx;
   border-radius: 16rpx;
   background: #ffffff;
-  border: 1rpx solid #efd9e0;
+  border: 1rpx solid #eadce0;
   font-size: 26rpx;
 }
 
@@ -164,71 +170,84 @@
   padding: 0;
 }
 
+/* 双列核心工具卡片（对齐 Stitch 柔彩图标方圆角 + 干净留白） */
 .tool-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16rpx;
-  margin-bottom: 26rpx;
+  gap: 18rpx;
+  margin-bottom: 28rpx;
 }
 
 .tool-card {
-  border-radius: 22rpx;
-  padding: 22rpx 22rpx 20rpx;
-  border: 1rpx solid #f1e3e8;
-  box-shadow: 0 4rpx 16rpx rgba(200, 53, 83, 0.04);
+  background: #ffffff;
+  border-radius: 26rpx;
+  padding: 24rpx 22rpx 22rpx;
+  border: 1rpx solid #efe3e6;
+  box-shadow: 0 6rpx 20rpx rgba(89, 64, 67, 0.045);
 }
 
 .tool-rose {
-  background: linear-gradient(180deg, #fff5f7 0%, #ffffff 100%);
+  background: #ffffff;
 }
 
 .tool-ice {
-  background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
+  background: #ffffff;
 }
 
 .tool-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10rpx;
+  margin-bottom: 16rpx;
 }
 
 .tool-emoji {
-  font-size: 38rpx;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 20rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  background: #ffe8ee;
+}
+
+.tool-ice .tool-emoji {
+  background: #ddfaee;
 }
 
 .tool-badge {
   font-size: 20rpx;
   font-weight: 600;
-  padding: 3rpx 12rpx;
+  padding: 4rpx 14rpx;
   border-radius: 999rpx;
-  background: #ffe6ed;
-  color: #c83553;
+  background: #ffe8ee;
+  color: #a20f39;
 }
 
 .tool-badge-ice {
-  background: #e0f2fe;
-  color: #0369a1;
+  background: #ddfaee;
+  color: #005d43;
 }
 
 .tool-title {
-  font-size: 29rpx;
+  font-size: 30rpx;
   font-weight: 700;
-  color: #1d1720;
+  color: #1c1c1a;
   margin-bottom: 6rpx;
 }
 
 .tool-desc {
   font-size: 22rpx;
-  color: #7c7080;
-  line-height: 1.45;
+  color: #8d7072;
+  line-height: 1.48;
 }
 
 .empty-box {
   text-align: center;
   padding: 40rpx 20rpx;
   font-size: 25rpx;
-  color: #8c8091;
+  color: #8d7072;
 }
 
 .persona-card-group {
@@ -240,8 +259,8 @@
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 20rpx 0;
-  border-bottom: 1rpx solid #f3eaee;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid #f3eaec;
 }
 
 .persona-row:last-child {
@@ -249,16 +268,26 @@
 }
 
 .persona-avatar {
-  width: 76rpx;
-  height: 76rpx;
-  border-radius: 22rpx;
-  background: #fff2f5;
-  border: 1rpx solid #f7d6df;
+  width: 78rpx;
+  height: 78rpx;
+  border-radius: 24rpx;
+  background: #fff1f4;
+  border: 1rpx solid #f5d3dd;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 38rpx;
   flex-shrink: 0;
+}
+
+.persona-row:nth-child(3n + 2) .persona-avatar {
+  background: #fff4e5;
+  border-color: #fde2be;
+}
+
+.persona-row:nth-child(3n) .persona-avatar {
+  background: #e6fbf2;
+  border-color: #bbf2db;
 }
 
 .persona-info {
@@ -269,13 +298,13 @@
 .persona-name {
   font-size: 29rpx;
   font-weight: 700;
-  color: #1d1720;
-  margin-bottom: 4rpx;
+  color: #1c1c1a;
+  margin-bottom: 5rpx;
 }
 
 .persona-desc {
   font-size: 23rpx;
-  color: #76697a;
+  color: #8d7072;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -283,13 +312,13 @@
 
 .persona-go {
   font-size: 23rpx;
-  color: #c83553;
+  color: #a20f39;
   font-weight: 600;
   flex-shrink: 0;
 }
 
 .recent-wrap {
-  margin-top: 4rpx;
+  margin-top: 6rpx;
 }
 
 .recent-card {
@@ -302,8 +331,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  padding: 18rpx 0;
-  border-bottom: 1rpx solid #f3eaee;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #f3eaec;
 }
 
 .recent-item:last-child {
@@ -328,7 +357,7 @@
 .recent-title {
   font-size: 27rpx;
   font-weight: 600;
-  color: #1d1720;
+  color: #1c1c1a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -342,15 +371,16 @@
 
 .recent-persona {
   font-size: 20rpx;
-  color: #c83553;
-  background: #fff2f5;
-  padding: 2rpx 12rpx;
+  color: #a20f39;
+  background: #fff1f3;
+  padding: 3rpx 14rpx;
   border-radius: 999rpx;
+  font-weight: 500;
 }
 
 .recent-arrow {
   font-size: 23rpx;
-  color: #c83553;
+  color: #a20f39;
   font-weight: 600;
   flex-shrink: 0;
 }

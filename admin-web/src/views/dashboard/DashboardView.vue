@@ -79,12 +79,29 @@ const chartGeometry = computed(() => {
     }
   })
 
-  const polyline = points.map((p) => `${p.x},${p.y}`).join(' ')
+  // 生成平滑三次贝塞尔曲线（对齐 Stitch 暖编辑风趋势图）
+  const buildSmoothLinePath = (pts: typeof points): string => {
+    if (pts.length === 0) return ''
+    if (pts.length === 1) return `M ${pts[0].x},${pts[0].y}`
+    let d = `M ${pts[0].x},${pts[0].y}`
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)]
+      const p1 = pts[i]
+      const p2 = pts[i + 1]
+      const p3 = pts[Math.min(pts.length - 1, i + 2)]
+      const cp1x = Number((p1.x + (p2.x - p0.x) / 6).toFixed(1))
+      const cp1y = Number(Math.min(PAD_T + plotH, Math.max(PAD_T, p1.y + (p2.y - p0.y) / 6)).toFixed(1))
+      const cp2x = Number((p2.x - (p3.x - p1.x) / 6).toFixed(1))
+      const cp2y = Number(Math.min(PAD_T + plotH, Math.max(PAD_T, p2.y - (p3.y - p1.y) / 6)).toFixed(1))
+      d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`
+    }
+    return d
+  }
+
+  const linePath = buildSmoothLinePath(points)
   const areaPath =
     points.length > 0
-      ? `M ${points[0].x},${PAD_T + plotH} ` +
-        points.map((p) => `L ${p.x},${p.y}`).join(' ') +
-        ` L ${points[points.length - 1].x},${PAD_T + plotH} Z`
+      ? `${linePath} L ${points[points.length - 1].x},${PAD_T + plotH} L ${points[0].x},${PAD_T + plotH} Z`
       : ''
 
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({
@@ -92,7 +109,7 @@ const chartGeometry = computed(() => {
     label: formatAxisTick(Math.round(maxVal * ratio)),
   }))
 
-  return { points, polyline, areaPath, yTicks, baselineY: PAD_T + plotH }
+  return { points, linePath, areaPath, yTicks, baselineY: PAD_T + plotH }
 })
 
 const activePoint = computed(() => {
@@ -274,8 +291,9 @@ onMounted(() => {
             <svg :viewBox="`0 0 ${SVG_W} ${SVG_H}`" class="trend-svg" role="img" aria-label="AI 调用趋势图">
               <defs>
                 <linearGradient id="ailoveTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#E14B68" stop-opacity="0.28" />
-                  <stop offset="100%" stop-color="#E14B68" stop-opacity="0.02" />
+                  <stop offset="0%" stop-color="#C42E4F" stop-opacity="0.26" />
+                  <stop offset="70%" stop-color="#C42E4F" stop-opacity="0.07" />
+                  <stop offset="100%" stop-color="#C42E4F" stop-opacity="0.01" />
                 </linearGradient>
               </defs>
 
@@ -285,7 +303,7 @@ onMounted(() => {
                   :y1="tick.y"
                   :x2="SVG_W - PAD_R"
                   :y2="tick.y"
-                  stroke="#EAE2D8"
+                  stroke="#EFE6E2"
                   stroke-dasharray="3 3"
                 />
                 <text :x="PAD_L - 8" :y="tick.y + 4" text-anchor="end" class="axis-text">
@@ -294,12 +312,12 @@ onMounted(() => {
               </g>
 
               <path v-if="chartGeometry.areaPath" :d="chartGeometry.areaPath" fill="url(#ailoveTrendGrad)" />
-              <polyline
-                v-if="chartGeometry.polyline"
-                :points="chartGeometry.polyline"
+              <path
+                v-if="chartGeometry.linePath"
+                :d="chartGeometry.linePath"
                 fill="none"
-                stroke="#C83553"
-                stroke-width="2.5"
+                stroke="#A20F39"
+                stroke-width="2.6"
                 stroke-linecap="round"
                 stroke-linejoin="round"
               />
@@ -308,10 +326,10 @@ onMounted(() => {
                 <circle
                   :cx="pt.x"
                   :cy="pt.y"
-                  :r="hoveredIndex === idx ? 5.5 : 3.5"
-                  :fill="hoveredIndex === idx ? '#C83553' : '#FFFFFF'"
-                  stroke="#C83553"
-                  stroke-width="2"
+                  :r="hoveredIndex === idx ? 5.5 : 3.6"
+                  :fill="hoveredIndex === idx ? '#A20F39' : '#FFFFFF'"
+                  stroke="#A20F39"
+                  stroke-width="2.2"
                   class="trend-dot"
                   @mouseenter="hoveredIndex = idx"
                   @mouseleave="hoveredIndex = null"
@@ -503,14 +521,15 @@ onMounted(() => {
   border: 1px solid var(--ailove-border);
   border-radius: var(--ailove-radius-lg);
   box-shadow: var(--ailove-shadow-card);
-  padding: 20px;
+  padding: 22px 22px 20px;
   margin-bottom: 14px;
-  transition: transform 0.2s var(--ailove-ease), border-color 0.2s;
+  transition: transform 0.22s var(--ailove-ease), border-color 0.22s, box-shadow 0.22s;
 }
 
 .kpi-card:hover {
   transform: translateY(-2px);
   border-color: var(--ailove-brand-200);
+  box-shadow: 0 12px 28px -10px rgba(162, 15, 57, 0.12);
 }
 
 .kpi-top {
@@ -526,9 +545,9 @@ onMounted(() => {
 }
 
 .kpi-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -541,8 +560,8 @@ onMounted(() => {
 }
 
 .kpi-icon.is-emerald {
-  background: var(--ailove-success-bg);
-  color: var(--ailove-success);
+  background: #ffecee;
+  color: #c42e4f;
 }
 
 .kpi-icon.is-amber {
@@ -551,16 +570,17 @@ onMounted(() => {
 }
 
 .kpi-icon.is-slate {
-  background: var(--ailove-info-bg);
-  color: var(--ailove-info);
+  background: var(--ailove-success-bg);
+  color: var(--ailove-success);
 }
 
 .kpi-value {
-  margin-top: 12px;
-  font-size: 30px;
+  margin-top: 14px;
+  font-size: 32px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--ailove-ink-primary);
+  line-height: 1.15;
 }
 
 .kpi-foot {
@@ -774,38 +794,51 @@ onMounted(() => {
 }
 
 .bar-track {
-  height: 7px;
+  height: 8px;
   border-radius: 999px;
-  background: var(--ailove-subtle);
+  background: var(--ailove-well);
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #e14b68 0%, #c83553 100%);
+  background: linear-gradient(90deg, #c42e4f 0%, #a20f39 100%);
 }
 
 .rank-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  padding: 5px 0;
+  gap: 10px;
+  font-size: 13px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--ailove-subtle);
+  border: 1px solid rgba(225, 190, 192, 0.22);
+  margin-bottom: 8px;
+}
+
+.rank-row:last-child {
+  margin-bottom: 0;
 }
 
 .rank-idx {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--ailove-brand-50);
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--ailove-brand-200);
   color: var(--ailove-brand-600);
-  font-weight: 600;
-  font-size: 11.5px;
+  font-weight: 700;
+  font-size: 11px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.rank-row:first-of-type .rank-idx:not(.is-amber) {
+  background: var(--ailove-brand-600);
+  color: #ffffff;
 }
 
 .rank-idx.is-amber {

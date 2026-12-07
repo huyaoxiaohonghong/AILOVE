@@ -225,21 +225,22 @@ async function handleLogout() {
 }
 
 .workspace-aside {
-  background: var(--ailove-subtle);
+  background: var(--ailove-sidebar);
   border-right: 1px solid var(--ailove-border);
   transition: width 0.22s var(--ailove-ease);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow: 1px 0 0 rgba(28, 28, 26, 0.02);
 }
 
 .brand-bar {
-  height: 66px;
+  height: 68px;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 0 18px;
-  border-bottom: 1px solid var(--ailove-border);
+  border-bottom: 1px solid rgba(225, 190, 192, 0.28);
 }
 
 .brand-bar.is-collapsed {
@@ -252,11 +253,12 @@ async function handleLogout() {
 }
 
 .brand-name {
-  font-family: var(--ailove-font-display);
-  font-size: 16px;
+  font-family: var(--ailove-font-editorial);
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.03em;
   color: var(--ailove-ink-primary);
+  line-height: 1.15;
 }
 
 .brand-sub {
@@ -297,10 +299,10 @@ async function handleLogout() {
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: 40px;
-  padding: 0 12px;
+  height: 41px;
+  padding: 0 13px;
   border: none;
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
   color: var(--ailove-ink-secondary);
   font-size: 14px;
@@ -315,7 +317,7 @@ async function handleLogout() {
 }
 
 .nav-item:hover {
-  background: rgba(26, 22, 29, 0.04);
+  background: var(--ailove-subtle);
   color: var(--ailove-ink-primary);
 }
 
@@ -368,14 +370,15 @@ async function handleLogout() {
 }
 
 .workspace-header {
-  height: 66px;
-  background: rgba(247, 244, 241, 0.85);
-  backdrop-filter: blur(12px);
+  height: 64px;
+  background: rgba(252, 249, 246, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--ailove-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px;
+  padding: 0 28px;
 }
 
 .header-left,

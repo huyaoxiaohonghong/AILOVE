@@ -1244,70 +1244,19 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <div class="page-header">
-      <div>
+    <div class="page-header workbench-header">
+      <div class="header-brand-block">
         <h2 class="page-title">LangChain AI 工作台</h2>
         <p class="page-subtitle">
-          持久化多会话管理 + Markdown 代码高亮排版，实时切换 DeepSeek 双协议引擎与思考链流
+          沉浸式多会话情感协同 · DeepSeek 双协议引擎与知识库 Skill 溯源
         </p>
       </div>
       <div class="toolbar-actions">
-        <el-tag
-          v-if="quota"
-          :type="quota.is_exempt ? 'warning' : (quota.requests_remaining ?? 1) <= 5 ? 'danger' : 'info'"
-          effect="plain"
-          class="mono-num quota-pill"
-        >
-          {{ quotaSummaryText }}
-        </el-tag>
-        <el-button
-          :type="loveProfileActive ? 'primary' : 'default'"
-          plain
-          size="small"
-          :icon="Postcard"
-          @click="openLoveProfileDrawer"
-        >
-          {{ loveProfileBadgeText }}
-        </el-button>
-        <el-button plain size="small" :icon="ChatDotRound" @click="replyHelperVisible = true">
-          帮我回消息
-        </el-button>
-        <el-button plain size="small" @click="softenVisible = true">🧊 先别发</el-button>
-        <el-button plain size="small" @click="openFavoritesDrawer">⭐ 话术库</el-button>
-        <el-button
-          :type="incognitoMode ? 'warning' : 'default'"
-          plain
-          size="small"
-          @click="incognitoMode = !incognitoMode"
-        >
-          {{ incognitoMode ? '🕵️ 无痕已开' : '🕵️ 无痕倾诉' }}
-        </el-button>
-        <el-button plain size="small" :icon="MagicStick" @click="plazaDrawerVisible = true">
-          智能体广场
-        </el-button>
-        <el-button plain size="small" @click="sidebarVisible = !sidebarVisible">
-          {{ sidebarVisible ? '收起历史栏' : '展开历史栏' }}
-        </el-button>
-        <el-select
-          v-if="callableSkills.length > 0"
-          v-model="selectedSkillIds"
-          multiple
-          collapse-tags
-          clearable
-          placeholder="🧩 自动匹配 / 指定 Skill"
-          style="width: 228px"
-        >
-          <el-option
-            v-for="sk in callableSkills"
-            :key="sk.id"
-            :label="`📚 ${sk.name} (/skill:${sk.slug})`"
-            :value="sk.id"
-          />
-        </el-select>
         <el-select
           v-model="selectedConfigId"
           placeholder="选择模型配置"
-          style="width: 240px"
+          size="default"
+          style="width: 222px"
         >
           <el-option
             v-for="m in availableModels"
@@ -1327,8 +1276,42 @@ onBeforeUnmount(() => {
             </div>
           </el-option>
         </el-select>
-        <el-switch v-model="useStream" active-text="SSE 流式" inactive-text="同步" />
-        <el-button type="primary" plain icon="Plus" @click="handleNewConversation">新建对话</el-button>
+        <el-select
+          v-if="callableSkills.length > 0"
+          v-model="selectedSkillIds"
+          multiple
+          collapse-tags
+          clearable
+          placeholder="🧩 知识库 Skill"
+          size="default"
+          style="width: 196px"
+        >
+          <el-option
+            v-for="sk in callableSkills"
+            :key="sk.id"
+            :label="`📚 ${sk.name} (/skill:${sk.slug})`"
+            :value="sk.id"
+          />
+        </el-select>
+        <el-tag
+          v-if="quota"
+          :type="quota.is_exempt ? 'warning' : (quota.requests_remaining ?? 1) <= 5 ? 'danger' : 'info'"
+          effect="plain"
+          class="mono-num quota-pill"
+        >
+          {{ quotaSummaryText }}
+        </el-tag>
+        <el-switch
+          v-model="useStream"
+          inline-prompt
+          active-text="SSE"
+          inactive-text="同步"
+          title="切换流式输出 / 同步输出"
+        />
+        <el-button plain size="small" @click="sidebarVisible = !sidebarVisible">
+          {{ sidebarVisible ? '收起历史' : '历史会话' }}
+        </el-button>
+        <el-button type="primary" icon="Plus" @click="handleNewConversation">新建对话</el-button>
       </div>
     </div>
 
@@ -1566,54 +1549,91 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="starter-bar">
+        <div v-if="activePersona?.starter_prompts?.length" class="starter-bar">
+          <span class="starter-label">{{ activePersona.avatar_emoji }} 快捷提问：</span>
           <button
+            v-for="sp in activePersona.starter_prompts"
+            :key="sp"
             type="button"
-            class="reply-helper-trigger"
+            class="starter-chip"
             :disabled="sending"
-            @click="replyHelperVisible = true"
+            @click="quickAskStarter(sp)"
           >
-            💬 帮我回消息 / 识图拆解
+            {{ sp }}
           </button>
-          <button
-            type="button"
-            class="reply-helper-trigger"
-            :disabled="sending"
-            @click="softenVisible = true"
-          >
-            🧊 先别发 · 话术柔化
-          </button>
-          <template v-if="activePersona?.starter_prompts?.length">
-            <span class="starter-label">{{ activePersona.avatar_emoji }} 快捷提问：</span>
-            <button
-              v-for="sp in activePersona.starter_prompts"
-              :key="sp"
-              type="button"
-              class="starter-chip"
-              :disabled="sending"
-              @click="quickAskStarter(sp)"
-            >
-              {{ sp }}
-            </button>
-          </template>
         </div>
 
-        <div class="composer">
+        <!-- 悬浮暖白编辑风输入坞（对齐 Stitch AI Workbench） -->
+        <div class="composer-dock">
           <el-input
             v-model="inputText"
             type="textarea"
             :rows="2"
             resize="none"
-            placeholder="输入消息，按 Ctrl/Cmd + Enter 快速发送"
+            class="composer-textarea"
+            placeholder="输入你想说的话、粘贴对方的消息，或描述此刻的心情...（Ctrl/Cmd + Enter 发送）"
             @keydown.ctrl.enter.prevent="handleSend"
             @keydown.meta.enter.prevent="handleSend"
           />
-          <el-button v-if="sending && useStream" class="send-btn" @click="handleStop">
-            停止生成
-          </el-button>
-          <el-button v-else type="primary" :loading="sending" class="send-btn" @click="handleSend">
-            发送
-          </el-button>
+          <div class="composer-tray">
+            <div class="composer-tools">
+              <button
+                type="button"
+                class="dock-pill is-accent"
+                :disabled="sending"
+                @click="replyHelperVisible = true"
+              >
+                <el-icon><ChatDotRound /></el-icon>
+                <span>帮我回消息 / 识图</span>
+              </button>
+              <button
+                type="button"
+                class="dock-pill"
+                :disabled="sending"
+                @click="softenVisible = true"
+              >
+                <span>🧊 先别发 · 话术柔化</span>
+              </button>
+              <button
+                type="button"
+                class="dock-pill"
+                :class="{ 'is-on': loveProfileActive }"
+                @click="openLoveProfileDrawer"
+              >
+                <el-icon><Postcard /></el-icon>
+                <span>{{ loveProfileBadgeText }}</span>
+              </button>
+              <button
+                type="button"
+                class="dock-pill"
+                @click="openFavoritesDrawer"
+              >
+                <span>⭐ 话术库</span>
+              </button>
+              <button
+                type="button"
+                class="dock-pill"
+                :class="{ 'is-warn': incognitoMode }"
+                @click="incognitoMode = !incognitoMode"
+              >
+                <span>{{ incognitoMode ? '🕵️ 无痕已开' : '🕵️ 无痕倾诉' }}</span>
+              </button>
+              <button
+                type="button"
+                class="dock-pill"
+                @click="plazaDrawerVisible = true"
+              >
+                <el-icon><MagicStick /></el-icon>
+                <span>智能体广场</span>
+              </button>
+            </div>
+            <el-button v-if="sending && useStream" class="send-pill-btn" @click="handleStop">
+              停止生成
+            </el-button>
+            <el-button v-else type="primary" :loading="sending" class="send-pill-btn" @click="handleSend">
+              发送 ↑
+            </el-button>
+          </div>
         </div>
       </div>
     </div>
@@ -2042,11 +2062,22 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.workbench-header {
+  align-items: center;
+  margin-bottom: 18px;
+}
+
 .toolbar-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
+}
+
+.quota-pill {
+  background: var(--ailove-subtle);
+  border-color: var(--ailove-border);
+  font-size: 12px;
 }
 
 .model-opt {
@@ -2166,13 +2197,13 @@ onBeforeUnmount(() => {
 .message-list {
   flex: 1;
   overflow-y: auto;
-  padding: 18px;
-  background: var(--ailove-subtle);
-  border-radius: 14px;
-  border: 1px solid var(--ailove-border);
+  padding: 20px 22px;
+  background: var(--ailove-canvas);
+  border-radius: 16px;
+  border: 1px solid rgba(225, 190, 192, 0.34);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
 }
 
 .message-row {
@@ -2184,34 +2215,37 @@ onBeforeUnmount(() => {
 }
 
 .bubble {
-  max-width: 82%;
-  padding: 13px 16px;
-  border-radius: 14px;
+  max-width: 84%;
+  padding: 18px 22px;
+  border-radius: 18px;
   background: #ffffff;
   border: 1px solid var(--ailove-border);
-  box-shadow: 0 2px 8px rgba(26, 22, 29, 0.04);
+  box-shadow: var(--ailove-shadow-card);
 }
 
 .message-row.is-user .bubble {
-  background: linear-gradient(135deg, #d84361 0%, #c83553 100%);
-  color: #ffffff;
-  border-color: transparent;
-  box-shadow: var(--ailove-shadow-brand);
+  max-width: 74%;
+  padding: 14px 18px;
+  background: #fdf2f4;
+  color: var(--ailove-ink-primary);
+  border: 1px solid #f4cdd5;
+  border-bottom-right-radius: 6px;
+  box-shadow: 0 2px 10px rgba(162, 15, 57, 0.05);
 }
 
 .bubble-role {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  opacity: 0.72;
+  color: var(--ailove-ink-secondary);
   margin-bottom: 6px;
 }
 
 .reasoning-box {
-  margin: 6px 0 10px;
-  padding: 8px 12px;
-  border-radius: 10px;
+  margin: 8px 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
   background: var(--ailove-subtle);
-  border-left: 3px solid var(--ailove-brand-200);
+  border-left: 3px solid var(--ailove-brand-600);
   font-size: 12.5px;
   color: var(--ailove-ink-secondary);
 }
@@ -2419,17 +2453,95 @@ onBeforeUnmount(() => {
   text-decoration: underline;
 }
 
-.composer {
-  margin-top: 14px;
-  display: flex;
-  gap: 12px;
-  align-items: stretch;
+.composer-dock {
+  margin-top: 12px;
+  padding: 12px 14px 10px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid var(--ailove-border);
+  box-shadow: 0 10px 30px -12px rgba(28, 28, 26, 0.09);
+  transition: border-color 0.2s var(--ailove-ease), box-shadow 0.2s var(--ailove-ease);
 }
 
-.send-btn {
-  width: 96px;
-  height: auto;
-  border-radius: 10px;
+.composer-dock:focus-within {
+  border-color: rgba(162, 15, 57, 0.42);
+  box-shadow: 0 12px 32px -12px rgba(162, 15, 57, 0.14);
+}
+
+.composer-textarea :deep(.el-textarea__inner) {
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 4px 8px;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.composer-tray {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(225, 190, 192, 0.26);
+  flex-wrap: wrap;
+}
+
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.dock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(225, 190, 192, 0.48);
+  background: var(--ailove-subtle);
+  color: var(--ailove-ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.16s var(--ailove-ease);
+}
+
+.dock-pill:hover:not(:disabled) {
+  border-color: var(--ailove-brand-400);
+  background: var(--ailove-brand-50);
+  color: var(--ailove-brand-600);
+}
+
+.dock-pill.is-accent {
+  background: var(--ailove-brand-50);
+  border-color: var(--ailove-brand-200);
+  color: var(--ailove-brand-600);
+  font-weight: 600;
+}
+
+.dock-pill.is-on {
+  background: var(--ailove-success-bg);
+  border-color: var(--ailove-success-border);
+  color: var(--ailove-success);
+  font-weight: 600;
+}
+
+.dock-pill.is-warn {
+  background: var(--ailove-warning-bg);
+  border-color: var(--ailove-warning-border);
+  color: var(--ailove-warning);
+  font-weight: 600;
+}
+
+.send-pill-btn {
+  border-radius: 999px;
+  padding: 0 20px;
+  height: 36px;
+  font-weight: 600;
+  flex-shrink: 0;
 }
 
 @media (max-width: 900px) {
@@ -2450,26 +2562,27 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid var(--ailove-border);
-  background: var(--ailove-subtle);
+  background: #ffffff;
   color: var(--ailove-ink-secondary);
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.16s;
+  transition: all 0.16s var(--ailove-ease);
 }
 
 .persona-chip:hover {
-  border-color: var(--ailove-brand-200);
+  border-color: var(--ailove-brand-400);
   color: var(--ailove-brand-600);
 }
 
 .persona-chip.is-active {
   background: var(--ailove-brand-50);
-  border-color: var(--ailove-brand-500);
+  border-color: var(--ailove-brand-400);
   color: var(--ailove-brand-600);
+  font-weight: 600;
 }
 
 .starter-bar {
@@ -2924,11 +3037,11 @@ onBeforeUnmount(() => {
 }
 
 .skill-citation-box {
-  margin-top: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ailove-success-bg);
+  border: 1px solid var(--ailove-success-border);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2937,7 +3050,7 @@ onBeforeUnmount(() => {
 .skill-cite-row {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .skill-cite-chips {
@@ -2948,10 +3061,10 @@ onBeforeUnmount(() => {
 
 .skill-cite-chip {
   font-size: 11.5px;
-  color: #166534;
+  color: var(--ailove-success);
   background: #ffffff;
-  border: 1px solid #86efac;
+  border: 1px solid var(--ailove-success-border);
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 3px 10px;
 }
 </style>

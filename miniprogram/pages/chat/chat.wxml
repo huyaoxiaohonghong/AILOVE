@@ -154,25 +154,27 @@
     </view>
   </scroll-view>
 
-  <!-- 底部输入栏（TabBar 页无需 safe-bottom，消除底部多余留白） -->
+  <!-- 底部统一胶囊输入栏（对齐 Stitch 微信小程序对话页；TabBar 页无需 safe-bottom） -->
   <view class="chat-composer">
-    <input
-      class="composer-input"
-      placeholder="{{activePersona ? ('向「' + activePersona.name + '」倾诉...') : '说说你的心事或粘贴 TA 的话...'}}"
-      value="{{inputValue}}"
-      confirm-type="send"
-      bindinput="onInputChange"
-      bindconfirm="handleSend"
-    />
-    <button wx:if="{{sending}}" class="composer-stop" bindtap="handleStop">停止</button>
-    <button
-      wx:else
-      class="composer-send"
-      disabled="{{!inputValue}}"
-      bindtap="handleSend"
-    >
-      发送
-    </button>
+    <view class="composer-pill-shell">
+      <input
+        class="composer-input"
+        placeholder="{{activePersona ? ('向「' + activePersona.name + '」倾诉...') : '说说你的心事或粘贴 TA 的话...'}}"
+        value="{{inputValue}}"
+        confirm-type="send"
+        bindinput="onInputChange"
+        bindconfirm="handleSend"
+      />
+      <button wx:if="{{sending}}" class="composer-stop" bindtap="handleStop">停止</button>
+      <button
+        wx:else
+        class="composer-send"
+        disabled="{{!inputValue}}"
+        bindtap="handleSend"
+      >
+        发送
+      </button>
+    </view>
   </view>
 
   <!-- 切换导师与对话模式抽屉 -->
@@ -237,7 +239,7 @@
             </view>
             <switch
               checked="{{incognitoMode}}"
-              color="#c83553"
+              color="#a20f39"
               bindchange="onToggleIncognito"
             />
           </view>

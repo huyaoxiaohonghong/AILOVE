@@ -33,6 +33,9 @@ miniprogram/miniprogram_npm/
 miniprogram/project.private.config.json
 miniprogram/config/env.local.js
 
+# Stitch downloaded reference previews (keep .stitch/DESIGN.md & metadata.json tracked)
+.stitch/designs/
+
 # OS & Editors
 .DS_Store
 .idea/

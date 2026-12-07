@@ -1,10 +1,10 @@
 .hero-profile {
-  background: linear-gradient(135deg, #d84361 0%, #c83553 65%, #a82745 100%);
+  background: linear-gradient(135deg, #c42e4f 0%, #a20f39 68%, #7e0b2b 100%);
   color: #ffffff;
-  border-radius: 28rpx;
+  border-radius: 30rpx;
   padding: 30rpx 28rpx;
   margin-bottom: 22rpx;
-  box-shadow: 0 12rpx 28rpx rgba(200, 53, 83, 0.24);
+  box-shadow: 0 12rpx 30rpx rgba(162, 15, 57, 0.22);
 }
 
 .profile-top {
@@ -64,20 +64,20 @@
   height: 78rpx;
   border-radius: 999rpx;
   background: #ffffff;
-  color: #c83553;
+  color: #a20f39;
   font-size: 27rpx;
   font-weight: 700;
 }
 
 .invite-card {
-  border: 1rpx solid #f5c2cd;
+  border: 1rpx solid #f2c6d1;
   background: #fff7f9;
 }
 
 .invite-title {
   font-size: 28rpx;
   font-weight: 700;
-  color: #a92442;
+  color: #a20f39;
   margin-bottom: 14rpx;
 }
 

@@ -1,6 +1,6 @@
 page {
-  background-color: #faf7f8;
-  color: #1d1720;
+  background-color: #fcf9f6;
+  color: #1c1c1a;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
   font-size: 28rpx;
   box-sizing: border-box;
@@ -26,24 +26,24 @@ button::after {
 }
 
 .container {
-  padding: 24rpx 26rpx 36rpx;
+  padding: 22rpx 26rpx 36rpx;
   box-sizing: border-box;
 }
 
 .card {
   background: #ffffff;
-  border-radius: 24rpx;
+  border-radius: 28rpx;
   padding: 26rpx;
   margin-bottom: 22rpx;
-  border: 1rpx solid #f1e6ea;
-  box-shadow: 0 6rpx 20rpx rgba(200, 53, 83, 0.04);
+  border: 1rpx solid #efe3e6;
+  box-shadow: 0 8rpx 26rpx rgba(89, 64, 67, 0.05);
   box-sizing: border-box;
 }
 
 .card-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: #1d1720;
+  color: #1c1c1a;
   margin-bottom: 14rpx;
 }
 
@@ -57,40 +57,41 @@ button::after {
 .section-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: #1d1720;
+  color: #1c1c1a;
+  letter-spacing: 0.4rpx;
 }
 
 .section-more {
   font-size: 24rpx;
-  color: #c83553;
-  font-weight: 500;
+  color: #a20f39;
+  font-weight: 600;
 }
 
 .muted-text {
   font-size: 24rpx;
-  color: #7c7080;
+  color: #8d7072;
   line-height: 1.5;
 }
 
 .primary-btn {
   width: 100%;
   height: 84rpx;
-  background: linear-gradient(135deg, #d84361 0%, #c83553 100%);
+  background: linear-gradient(135deg, #c42e4f 0%, #a20f39 100%);
   color: #ffffff;
   border-radius: 999rpx;
   font-size: 29rpx;
   font-weight: 600;
-  box-shadow: 0 8rpx 20rpx rgba(200, 53, 83, 0.22);
+  box-shadow: 0 10rpx 22rpx rgba(162, 15, 57, 0.24);
 }
 
 .ghost-btn {
   height: 76rpx;
-  background: #fff2f5;
-  color: #c83553;
+  background: #fff1f3;
+  color: #a20f39;
   border-radius: 999rpx;
   font-size: 26rpx;
   font-weight: 600;
-  border: 1rpx solid #f5ccd5;
+  border: 1rpx solid #f3ccd5;
 }
 
 .chip-list {
@@ -105,16 +106,16 @@ button::after {
   gap: 6rpx;
   padding: 12rpx 22rpx;
   border-radius: 999rpx;
-  background: #f8f2f4;
-  color: #5b4f5f;
+  background: #f6f3f0;
+  color: #594043;
   font-size: 24rpx;
-  border: 1rpx solid #ede1e6;
+  border: 1rpx solid #ece3e0;
 }
 
 .chip-active {
-  background: #fff1f4;
-  color: #c83553;
-  border-color: #d84361;
+  background: #fff1f3;
+  color: #a20f39;
+  border-color: #c42e4f;
   font-weight: 600;
 }
 

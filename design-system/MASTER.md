@@ -1,6 +1,6 @@
-# AILOVE Design System — MASTER Specification (UI UX Pro Max)
+# AILOVE Design System — MASTER Specification (Stitch Warm Editorial Atelier)
 
-> **Single Source of Truth**：本规范基于 **UI UX Pro Max** 设计系统方法论构建，定义 AILOVE 网站管理端、用户账号中心及未来微信小程序的统一视觉语言、语义色彩、排版阶梯、组件规则与无障碍红线。
+> **Single Source of Truth**：本规范与 Google Stitch 设计系统 **AILOVE — Warm Editorial Atelier**（项目 `projects/4462503942879715079` · 资产 `assets/1d28176e7ec24843ae8a913f882d91df` · 源文档 [`.stitch/DESIGN.md`](../.stitch/DESIGN.md)）双向同步，定义 AILOVE Web 管理端、AI 情感工作台与微信小程序的统一视觉语言、语义色彩、排版阶梯、组件规则与无障碍红线。
 
 ---
 
@@ -17,48 +17,48 @@
 
 ## 2. 语义色彩系统（Semantic Color Palette）
 
-### 2.1 画布与表面层级（Warm Daylight Surfaces）
+### 2.1 画布与表面层级（Warm Silk Alabaster — Web 与小程序全端统一）
 | Token | Hex | 用途 |
 | --- | --- | --- |
-| `--bg-canvas` | `#F7F4F1` | 全局主背景画布（暖米丝绸底，长时办公护眼） |
-| `--bg-subtle` | `#FBF9F7` | 侧边栏与次级区块底色 |
-| `--bg-surface` | `#FFFFFF` | 卡片、弹窗、表格主体悬浮面 |
-| `--bg-surface-hover` | `#FAF7F5` | 表格行、菜单项与可交互容器悬浮面 |
-| `--border-hairline` | `rgba(24, 20, 26, 0.08)` | 1px 精致卡片与分割线边框 |
-| `--border-strong` | `rgba(24, 20, 26, 0.14)` | 输入框、按钮默认描边 |
+| `--ailove-canvas` | `#FCF9F6` | 全局主背景画布（暖丝雪花石膏纸感，Web 与小程序共享） |
+| `--ailove-subtle` | `#F6F3F0` | 柔和次级块、表头、思考过程折框、次级指标块 |
+| `--ailove-well` | `#F0EDEA` | 凹陷分段控件轨道、轻量胶囊标签底色 |
+| `--ailove-surface` | `#FFFFFF` | 卡片、侧边栏、弹窗、AI 回复浮层、表格主体面 |
+| `--ailove-border` | `rgba(225, 190, 192, 0.42)` | 暖玫灰 1px 精致发丝描边 |
+| `--ailove-border-strong` | `rgba(162, 15, 57, 0.24)` | 悬停/聚焦强化描边 |
 
-### 2.2 文字与墨色阶梯（Warm Obsidian Ink）
+### 2.2 文字与墨色阶梯（Warm Obsidian Editorial Ink）
 | Token | Hex | 对比度（白底） | 用途 |
 | --- | --- | --- | --- |
-| `--ink-primary` | `#1A161D` | 17.5:1 (AAA) | 主标题、核心指标数字、重要正文 |
-| `--ink-secondary` | `#524B57` | 8.2:1 (AAA) | 次级正文、表格常规内容、表单标签 |
-| `--ink-muted` | `#847C8A` | 4.2:1 | 辅助说明、占位提示、时间戳 |
+| `--ailove-ink-primary` | `#1C1C1A` | 17.6:1 (AAA) | 主标题、核心指标数字、重要正文 |
+| `--ailove-ink-secondary` | `#594043` | 9.1:1 (AAA) | 暖玫灰副文本、表格常规内容、表单标签 |
+| `--ailove-ink-muted` | `#8D7072` | 4.6:1 (AA) | 辅助说明、占位提示、时间戳 |
 
-### 2.3 品牌主色：玫瑰珊瑚红（Rose-Coral）
+### 2.3 品牌主色：丝绒玫瑰红（Velvet Burgundy-Rose）
 | Token | Hex | 用途 |
 | --- | --- | --- |
-| `--brand-50` | `#FFF1F4` | 选中菜单胶囊底色、图标微底、轻提示面 |
-| `--brand-100` | `#FFE0E7` | 品牌徽章描边、进度条轨道 |
-| `--brand-500` | `#E14B68` | 品牌 Logo 渐变、视觉锚点、滑块高亮 |
-| `--brand-600` | `#C83553` | 主按钮背景、文字链接（白字对比度 > 5.4:1，符合 WCAG AA） |
-| `--brand-700` | `#A52540` | 主按钮 Hover / Active 按压态 |
-| `--accent-amber` | `#D97706` | 辅色暖琥珀（与玫瑰红组成温润的品牌氛围光） |
+| `--ailove-brand-50` | `#FFF1F3` | 选中菜单胶囊底色、图标微底、轻提示面 |
+| `--ailove-brand-200` | `#FFDADC` | 品牌徽章描边、玫瑰高光边框 |
+| `--ailove-brand-400` | `#C42E4F` | 品牌 Logo 渐变起点、趋势面积高光、用户气泡高光 |
+| `--ailove-brand-600` | `#A20F39` | 主按钮背景、文字链接、小程序选中态（白字对比度 > 7.5:1，AAA） |
+| `--ailove-brand-700` | `#7E0B2B` | 主按钮 Hover / Active 按压深色态 |
+| `--ailove-accent-amber` | `#8B5000` / `#FFF3E4` | 辅色暖香槟琥珀（管理员标识、品牌光晕） |
 
 ### 2.4 功能语义色（Harmonized Status Tokens）
 | 语义 | 前景色 | 浅底色 | 描边色 | 典型场景 |
 | --- | --- | --- | --- | --- |
-| Success | `#0D8A67` | `#ECFDF5` | `#A7F3D0` | 邮箱通过、滑块验证通过、服务健康、多端在线 |
-| Warning | `#B45309` | `#FFFBEB` | `#FDE68A` | 降级运行、管理员角色、中等风控提示 |
-| Danger | `#BE123C` | `#FFF1F2` | `#FECDD3` | 域名邮箱拦截、禁用、踢下线、机器人拦截 |
-| Info | `#475569` | `#F1F5F9` | `#E2E8F0` | 中性标签、系统来源、常规信息 |
+| Success | `#005D43` | `#E8FBF3` | `#92F6CD` | 邮箱通过、服务健康、Knowledge Wiki Skill 引用溯源 |
+| Warning | `#8B5000` | `#FFF6E8` | `#FFD6A5` | 降级运行、无痕倾诉模式、管理员标识 |
+| Danger | `#BA1A1A` | `#FFF1F2` | `#FECDD3` | 域名邮箱拦截、禁用、踢下线、机器人拦截 |
+| Info | `#594043` | `#F0EDEA` | `#E5E2DF` | 中性标签、系统来源、常规信息 |
 
 ---
 
 ## 3. 排版与字阶规范（Typography & Scale）
 
-- **标题与展示字体**：`'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', 'Inter', -apple-system, sans-serif`（零阻塞外链字体，国内首屏 0ms 瞬开；负字距 `-0.02em` 提升精致感）。
-- **正文与界面字体**：`'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif`。
-- **数据 / 评分 / IP / 代码字体**：`'SF Mono', 'JetBrains Mono', ui-monospace, monospace` + `font-variant-numeric: tabular-nums`。
+- **编辑衬线标题（Editorial Display）**：`'Newsreader', 'Noto Serif SC', 'Songti SC', Georgia, serif`（零阻塞外链字体，国内首屏瞬开；页面主标题与品牌字标使用 `-0.02em` 负字距）。
+- **界面与正文（UI & Body）**：`'Plus Jakarta Sans', 'SF Pro Text', -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif`（已移除遗留 `Inter` 回退）。
+- **数据 / 评分 / IP / 代码字体**：`'JetBrains Mono', 'SF Mono', ui-monospace, monospace` + `font-variant-numeric: tabular-nums`。
 
 | 级别 | 字号 | 字重 | 行高 | 字距 | 场景 |
 | --- | --- | --- | --- | --- | --- |
