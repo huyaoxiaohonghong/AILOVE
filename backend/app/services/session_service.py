@@ -22,6 +22,28 @@ _mem_user_sessions: dict[int, set[str]] = {}
 _mem_fail_counts: dict[str, tuple[float, int]] = {}
 _mem_locks: dict[str, float] = {}
 _mem_login_logs: list[dict[str, Any]] = []
+_MAX_MEM_AUTH_GUARD_KEYS = 1024
+
+
+def _prune_mem_auth_guards(now: float | None = None) -> None:
+    """清理过期的内存登录失败计数与锁定键，并将容量限制在上限内。"""
+    ts = now if now is not None else time.time()
+    for k in [k for k, (exp, _) in _mem_fail_counts.items() if exp <= ts]:
+        _mem_fail_counts.pop(k, None)
+    for k in [k for k, exp in _mem_locks.items() if exp <= ts]:
+        _mem_locks.pop(k, None)
+
+    if len(_mem_fail_counts) > _MAX_MEM_AUTH_GUARD_KEYS:
+        evict_count = len(_mem_fail_counts) - _MAX_MEM_AUTH_GUARD_KEYS
+        oldest = sorted(_mem_fail_counts.items(), key=lambda kv: kv[1][0])[:evict_count]
+        for k, _ in oldest:
+            _mem_fail_counts.pop(k, None)
+
+    if len(_mem_locks) > _MAX_MEM_AUTH_GUARD_KEYS:
+        evict_count = len(_mem_locks) - _MAX_MEM_AUTH_GUARD_KEYS
+        oldest = sorted(_mem_locks.items(), key=lambda kv: kv[1])[:evict_count]
+        for k, _ in oldest:
+            _mem_locks.pop(k, None)
 
 
 def parse_device_label(user_agent: str) -> str:
@@ -371,8 +393,12 @@ class LoginRateLimiter:
             if count >= max_fails:
                 _mem_locks[key] = now + lock_seconds
                 _mem_fail_counts.pop(key, None)
+                if len(_mem_fail_counts) >= 256 or len(_mem_locks) >= 256:
+                    _prune_mem_auth_guards(now)
                 return count, True, 0
             _mem_fail_counts[key] = (now + lock_seconds, count)
+            if len(_mem_fail_counts) >= 256 or len(_mem_locks) >= 256:
+                _prune_mem_auth_guards(now)
             return count, False, max(0, max_fails - count)
 
     async def clear_failures(self, account_key: str) -> None:
