@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from '@/plugins/element-plus'
 import BrandLogo from '@/components/BrandLogo.vue'
 import MascotLian from '@/components/MascotLian.vue'
+import wordmarkDark from '@/assets/nb-brand/wordmark-dark.png'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 
@@ -116,7 +117,8 @@ async function handleLogout() {
       <div class="brand-bar" :class="{ 'is-collapsed': appStore.sidebarCollapsed }">
         <BrandLogo :size="34" />
         <div v-show="!appStore.sidebarCollapsed" class="brand-meta">
-          <div class="brand-name">{{ siteName }}</div>
+          <img v-if="siteName === 'AILOVE'" :src="wordmarkDark" alt="AILOVE" class="brand-wordmark-img" />
+          <div v-else class="brand-name">{{ siteName }}</div>
           <div class="brand-sub">{{ siteSubtitle }}</div>
         </div>
       </div>
@@ -259,6 +261,13 @@ async function handleLogout() {
   letter-spacing: 0.03em;
   color: var(--ailove-ink-primary);
   line-height: 1.15;
+}
+
+.brand-wordmark-img {
+  height: 22px;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 .brand-sub {

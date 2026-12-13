@@ -54,11 +54,15 @@
 
 ---
 
-## 3. 排版与字阶规范（Typography & Scale）
+## 3. 排版与字阶规范（Typography & Scale — Zero 3P Fonts & Nano Banana 3 Wordmarks）
 
-- **编辑衬线标题（Editorial Display）**：`'Newsreader', 'Noto Serif SC', 'Songti SC', Georgia, serif`（零阻塞外链字体，国内首屏瞬开；页面主标题与品牌字标使用 `-0.02em` 负字距）。
-- **界面与正文（UI & Body）**：`'Plus Jakarta Sans', 'SF Pro Text', -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif`（已移除遗留 `Inter` 回退）。
-- **数据 / 评分 / IP / 代码字体**：`'JetBrains Mono', 'SF Mono', ui-monospace, monospace` + `font-variant-numeric: tabular-nums`。
+- **品牌专属艺术字标（Nano Banana 3）**：浅/深双色高清编辑风 `"AILOVE"` 衬线字标（`admin-web/src/assets/nb-brand/wordmark-dark.png` 与 `wordmark-light.png`），用于侧边栏与登录叙事面板，零第三方字库依赖。
+- **编辑衬线标题（Editorial Display）**：`Georgia, 'Songti SC', 'STSong', serif`（纯系统原生字体栈，零阻塞外链字体，页面主标题使用 `-0.02em` 负字距）。
+- **界面与正文（UI & Body）**：`system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif`。
+- **数据 / 评分 / IP / 代码字体**：`ui-monospace, Menlo, Consolas, monospace` + `font-variant-numeric: tabular-nums`。
+- **定制图标资产（Nano Banana 3 Phase 1 / Phase 2）**：
+  - Phase 1 已落地：`admin-web/src/assets/nb-icons/`（12 枚高频操作图标：`refresh`, `plus`, `lock`, `message`, `search`, `edit-pen`, `delete`, `download`, `upload`, `files`, `folder-opened`, `reading`）及双色字标 `wordmark-dark/light.png`。
+  - Phase 2 待配额恢复补充：剩余 18 枚菜单/控制图标、品牌徽章/Favicon 及微信小程序 TabBar/功能图标（见 `admin-web/src/plugins/element-plus.ts` 标注）。
 
 | 级别 | 字号 | 字重 | 行高 | 字距 | 场景 |
 | --- | --- | --- | --- | --- | --- |

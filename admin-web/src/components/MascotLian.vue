@@ -2,15 +2,15 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from '@/plugins/element-plus'
+// Phase 2 pending Nano Banana 3 quota reset
 import {
   ChatDotRound,
   Check,
   Close,
   MagicStick,
-  Plus,
-  Refresh,
   Right,
 } from '@element-plus/icons-vue'
+import { Plus, Refresh } from '@/components/icons/nbIcons'
 import {
   createFavoriteReply,
   streamAiChat,

@@ -37,6 +37,7 @@ import { ElTable, ElTableColumn } from 'element-plus/es/components/table/index'
 import { ElTabPane, ElTabs } from 'element-plus/es/components/tabs/index'
 import { ElTag } from 'element-plus/es/components/tag/index'
 import { ElTooltip } from 'element-plus/es/components/tooltip/index'
+// Phase 2 pending Nano Banana 3 quota reset
 import {
   ArrowDown,
   ChatDotRound,
@@ -44,31 +45,20 @@ import {
   Close,
   Collection,
   Cpu,
-  Delete,
   Document,
-  Download,
-  EditPen,
   Expand,
-  Files,
   Fold,
-  FolderOpened,
   Key,
-  Lock,
   MagicStick,
-  Message,
   Monitor,
   Odometer,
-  Plus,
   Postcard,
-  Reading,
-  Refresh,
   Right,
-  Search,
   Setting,
-  Upload,
   User,
   UserFilled,
 } from '@element-plus/icons-vue'
+import { NB_ICONS } from '@/components/icons/nbIcons'
 
 // 仅按需加载实际使用到的 Element Plus 基础与组件样式（避免全量引入未用组件与 CSS）
 import 'element-plus/es/components/base/style/css'
@@ -163,6 +153,7 @@ const COMPONENTS: Component[] = [
   ElTooltip,
 ]
 
+// Phase 2 pending Nano Banana 3 quota reset
 const ICONS: Record<string, Component> = {
   ArrowDown,
   ChatDotRound,
@@ -170,28 +161,16 @@ const ICONS: Record<string, Component> = {
   Close,
   Collection,
   Cpu,
-  Delete,
   Document,
-  Download,
-  EditPen,
   Expand,
-  Files,
   Fold,
-  FolderOpened,
   Key,
-  Lock,
   MagicStick,
-  Message,
   Monitor,
   Odometer,
-  Plus,
   Postcard,
-  Reading,
-  Refresh,
   Right,
-  Search,
   Setting,
-  Upload,
   User,
   UserFilled,
 }
@@ -204,6 +183,10 @@ export function setupElementPlus(app: App): void {
   }
   app.use(ElLoading)
   for (const [name, icon] of Object.entries(ICONS)) {
+    app.component(name, icon)
+  }
+  // Register Nano Banana 3 icons last so bespoke assets take precedence
+  for (const [name, icon] of Object.entries(NB_ICONS)) {
     app.component(name, icon)
   }
 }

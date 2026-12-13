@@ -11,6 +11,8 @@ import {
 } from '@/api/auth'
 import BrandLogo from '@/components/BrandLogo.vue'
 import SliderCaptcha from '@/components/SliderCaptcha.vue'
+import wordmarkDark from '@/assets/nb-brand/wordmark-dark.png'
+import wordmarkLight from '@/assets/nb-brand/wordmark-light.png'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 
@@ -431,7 +433,7 @@ function fillDefaultAdmin() {
           <div class="brand-top">
             <BrandLogo :size="44" />
             <div>
-              <div class="wordmark">AILOVE</div>
+              <img :src="wordmarkLight" alt="AILOVE" class="wordmark-img" />
               <div class="wordmark-sub">Warm Intelligence · Precision Trust</div>
             </div>
           </div>
@@ -463,7 +465,7 @@ function fillDefaultAdmin() {
       <section class="form-panel">
         <div class="mobile-brand">
           <BrandLogo :size="36" />
-          <span class="mobile-wordmark">AILOVE</span>
+          <img :src="wordmarkDark" alt="AILOVE" class="mobile-wordmark-img" />
         </div>
 
         <div class="form-head">
@@ -885,12 +887,11 @@ function fillDefaultAdmin() {
   gap: 14px;
 }
 
-.wordmark {
-  font-family: var(--ailove-font-editorial);
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: #ffffff;
+.wordmark-img {
+  height: 24px;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 .wordmark-sub {
@@ -997,11 +998,11 @@ function fillDefaultAdmin() {
   margin-bottom: 20px;
 }
 
-.mobile-wordmark {
-  font-family: var(--ailove-font-display);
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--ailove-ink-primary);
+.mobile-wordmark-img {
+  height: 20px;
+  width: auto;
+  display: block;
+  object-fit: contain;
 }
 
 .form-head h2 {

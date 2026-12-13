@@ -49,11 +49,11 @@
   --ailove-info: #594043;
   --ailove-info-bg: #f0edea;
 
-  /* Typography — Editorial Serif Display × Geometric Sans Body × Tabular Mono */
-  --ailove-font-editorial: 'Newsreader', 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
-  --ailove-font-display: 'Plus Jakarta Sans', 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  --ailove-font-body: 'Plus Jakarta Sans', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  --ailove-font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Typography — OS-Native Editorial Serif × System Sans × Tabular Mono (Zero 3P Fonts) */
+  --ailove-font-editorial: Georgia, 'Songti SC', 'STSong', serif;
+  --ailove-font-display: system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --ailove-font-body: system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --ailove-font-mono: ui-monospace, Menlo, Consolas, monospace;
 
   /* Geometry (Stitch ROUND_TWELVE) */
   --ailove-radius-sm: 8px;

@@ -770,18 +770,18 @@ onBeforeUnmount(() => {
         <circle cx="187" cy="64" r="3.6" fill="#fff7fa" stroke="#f0729b" stroke-width="1.6" />
         <circle cx="195" cy="54" r="5.2" fill="#fff7fa" stroke="#f0729b" stroke-width="1.8" />
         <circle cx="211" cy="36" r="16" fill="#fff7fa" stroke="#e95c8c" stroke-width="2.2" />
-        <text x="211" y="42.5" text-anchor="middle" font-family="PingFang SC, Arial, sans-serif" font-size="19" font-weight="800" fill="#d93f74">?</text>
+        <text x="211" y="42.5" text-anchor="middle" font-family="system-ui, sans-serif" font-size="19" font-weight="800" fill="#d93f74">?</text>
       </g>
 
       <g v-else-if="mood === 'sleepy'" class="lian-sleepy-zzz">
-        <text x="184" y="66" font-family="Arial, sans-serif" font-size="14" font-weight="800" fill="#b46e98">z</text>
-        <text x="197" y="48" font-family="Arial, sans-serif" font-size="19" font-weight="800" fill="#9a5080">Z</text>
-        <text x="212" y="29" font-family="Arial, sans-serif" font-size="24" font-weight="800" fill="#7d3b66">Z</text>
+        <text x="184" y="66" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#b46e98">z</text>
+        <text x="197" y="48" font-family="system-ui, sans-serif" font-size="19" font-weight="800" fill="#9a5080">Z</text>
+        <text x="212" y="29" font-family="system-ui, sans-serif" font-size="24" font-weight="800" fill="#7d3b66">Z</text>
       </g>
 
       <g v-else-if="mood === 'pout'" class="lian-pout-pop">
         <circle cx="204" cy="40" r="14" fill="#fff4f6" stroke="#e11d48" stroke-width="2" />
-        <text x="204" y="46" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="900" fill="#e11d48">!</text>
+        <text x="204" y="46" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="900" fill="#e11d48">!</text>
       </g>
 
       <g v-else-if="mood === 'dizzy'" class="lian-dizzy-stars">

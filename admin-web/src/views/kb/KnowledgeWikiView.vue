@@ -2,20 +2,19 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from '@/plugins/element-plus'
+// Phase 2 pending Nano Banana 3 quota reset
+import { ChatDotRound, Collection, MagicStick } from '@element-plus/icons-vue'
 import {
-  ChatDotRound,
-  Collection,
   Delete,
   Download,
   Files,
   FolderOpened,
-  MagicStick,
   Plus,
   Reading,
   Refresh,
   Search,
   Upload,
-} from '@element-plus/icons-vue'
+} from '@/components/icons/nbIcons'
 import {
   compileKbWiki,
   createKbBase,
