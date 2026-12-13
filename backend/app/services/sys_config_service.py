@@ -592,8 +592,8 @@ async def get_config_map() -> dict[str, Any]:
             if rows:
                 for r in rows:
                     raw_map[r.config_key] = (r.config_value, r.value_type)
-    except (SQLAlchemyError, OSError):
-        pass
+    except (SQLAlchemyError, OSError) as exc:
+        logger.debug("SysConfig DB read fallback to memory: %s", exc)
 
     if not raw_map:
         _ensure_mem_seed()
@@ -734,8 +734,8 @@ async def list_grouped_configs() -> dict[str, Any]:
                     is_secret=bool(r.is_secret or (spec.is_secret if spec else False)),
                     updated_at=r.updated_at,
                 )
-    except (SQLAlchemyError, OSError):
-        pass
+    except (SQLAlchemyError, OSError) as exc:
+        logger.debug("SysConfig DB list fallback to memory: %s", exc)
 
     if not rows_by_key:
         _ensure_mem_seed()

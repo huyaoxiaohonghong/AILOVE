@@ -80,8 +80,8 @@ def _parse_json_list(raw: str | None) -> list[str]:
         parsed = json.loads(raw)
         if isinstance(parsed, list):
             return _clean_tags([str(x) for x in parsed])
-    except Exception:
-        pass
+    except (json.JSONDecodeError, TypeError) as exc:
+        logger.debug("Love profile JSON list parse fallback: %s", exc)
     return []
 
 

@@ -267,8 +267,8 @@ def _parse_json_list(raw: str | None) -> list[Any]:
         data = json.loads(raw)
         if isinstance(data, list):
             return data
-    except Exception:
-        pass
+    except (json.JSONDecodeError, TypeError) as exc:
+        logger.debug("Mascot JSON list parse fallback: %s", exc)
     return []
 
 
@@ -1052,8 +1052,8 @@ async def purge_mascot_data(user_type: str, user_id: int) -> None:
                 delete(MascotProfile).where(MascotProfile.owner_scope == owner)
             )
             await session.commit()
-    except (SQLAlchemyError, OSError):
-        pass
+    except (SQLAlchemyError, OSError) as exc:
+        logger.debug("Mascot DB purge skipped (fallback to memory): %s", exc)
     _mem_profiles.pop(owner, None)
     _mem_memories.pop(owner, None)
     await cache_delete(_cache_key(owner))

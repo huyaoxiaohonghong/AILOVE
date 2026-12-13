@@ -555,8 +555,8 @@ class LLMService:
                 )
                 await session.commit()
                 removed = int(res.rowcount or 0)
-        except (SQLAlchemyError, OSError):
-            pass
+        except (SQLAlchemyError, OSError) as exc:
+            logger.debug("LLM DB conversation purge skipped (fallback to memory): %s", exc)
 
         prefix = f"{owner}:"
         for k in [key for key in _mem_conversations if key.startswith(prefix)]:

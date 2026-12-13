@@ -85,8 +85,18 @@ function request(options) {
         const body = res.data || {}
 
         if (statusCode === 401) {
-          clearAuthState()
+          const latestToken = getToken()
           if (needAuth && Boolean(token) && !_retried) {
+            // 并发请求在静默重登完成后才返回迟到 401：直接沿用新 Token 重试，禁止误清与重复重登
+            if (latestToken && latestToken !== token) {
+              request(Object.assign({}, options, { _retried: true }))
+                .then(resolve)
+                .catch(reject)
+              return
+            }
+            if (!_reloginPromise) {
+              clearAuthState()
+            }
             trySilentRelogin().then((ok) => {
               if (ok) {
                 request(Object.assign({}, options, { _retried: true }))
@@ -97,6 +107,9 @@ function request(options) {
               }
             })
             return
+          }
+          if (!latestToken || latestToken === token) {
+            clearAuthState()
           }
           reject(new Error(body.message || '登录已过期，请重新登录'))
           return

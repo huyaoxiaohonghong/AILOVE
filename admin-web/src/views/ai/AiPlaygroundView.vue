@@ -46,8 +46,14 @@ import {
 } from '@/api/ai'
 import { fetchCallableSkills, fileKbInsight, type KBSkillItem } from '@/api/kb'
 import { decodeUtf8Base64, renderMarkdown } from '@/utils/markdown'
+import { createStreamFlusher, type StreamFlusher } from '@/utils/streamFlusher'
 import { useMascotStore } from '@/stores/mascot'
 import { analyzeDraftSignal } from '@/utils/mascotBrain'
+import FavoritesDrawer from './components/FavoritesDrawer.vue'
+import LoveProfileDrawer from './components/LoveProfileDrawer.vue'
+import PersonaPlazaDrawer from './components/PersonaPlazaDrawer.vue'
+import ReplyHelperDialog from './components/ReplyHelperDialog.vue'
+import SoftenDraftDialog from './components/SoftenDraftDialog.vue'
 
 interface ChatBubble {
   id: number
@@ -171,7 +177,6 @@ const selectedConfigId = ref<number | undefined>(undefined)
 const personas = ref<AIPersonaItem[]>([])
 const selectedPersonaId = ref<number | undefined>(undefined)
 const plazaDrawerVisible = ref(false)
-const plazaCategory = ref('all')
 const quota = ref<AIUserQuota | null>(null)
 const conversations = ref<AIConversationItem[]>([])
 const conversationsLoading = ref(false)
@@ -182,7 +187,6 @@ const loveProfile = ref<UserLoveProfile | null>(null)
 const lovePresets = ref<LoveProfilePresets>(DEFAULT_LOVE_PRESETS)
 const loveProfileDrawerVisible = ref(false)
 const loveProfileSaving = ref(false)
-const customPartnerTrait = ref('')
 const loveForm = reactive<{
   relationship_stage: RelationshipStage
   partner_nickname: string
@@ -207,7 +211,6 @@ const loveForm = reactive<{
 const replyHelperVisible = ref(false)
 const replyPresets = ref<ReplyHelperPresets>(DEFAULT_REPLY_PRESETS)
 const replyImages = ref<string[]>([])
-const replyFileInputRef = ref<HTMLInputElement | null>(null)
 const replyForm = reactive<{
   partner_message: string
   scene: ReplyHelperScene
@@ -245,8 +248,6 @@ const favoritesDrawerVisible = ref(false)
 const favoritesLoading = ref(false)
 const favoriteItems = ref<FavoriteReplyItem[]>([])
 const favoriteFilter = ref('all')
-const newFavContent = ref('')
-const newFavNote = ref('')
 const exportingJournal = ref(false)
 const purgingData = ref(false)
 
@@ -279,12 +280,6 @@ const loveProfileBadgeText = computed(() => {
   const stage = lp.relationship_stage_label || '已填写'
   return lp.auto_inject ? `${stage} · 记忆生效` : `${stage} · 已暂停`
 })
-
-const plazaFilteredPersonas = computed(() =>
-  plazaCategory.value === 'all'
-    ? personas.value
-    : personas.value.filter((p) => p.category === plazaCategory.value),
-)
 
 const quotaSummaryText = computed(() => {
   const q = quota.value
@@ -401,20 +396,13 @@ async function handleFavoriteBubble(msg: ChatBubble) {
   }
 }
 
-async function handleAddManualFavorite() {
-  const content = newFavContent.value.trim()
-  if (!content) {
-    ElMessage.warning('请输入要收藏的话术')
-    return
-  }
+async function handleAddManualFavorite(payload: { content: string; note: string }) {
   await createFavoriteReply({
-    content,
+    content: payload.content,
     category: 'custom',
     scene_label: '自定义备忘',
-    note: newFavNote.value.trim(),
+    note: payload.note,
   })
-  newFavContent.value = ''
-  newFavNote.value = ''
   ElMessage.success('已保存到话术收藏夹')
   await loadFavorites()
 }
@@ -454,85 +442,11 @@ async function handlePurgeAllMyData() {
   }
 }
 
-function compressImageToDataUrl(file: File, maxDim = 1280): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error('读取图片失败'))
-    reader.onload = () => {
-      const img = new Image()
-      img.onerror = () => reject(new Error('解析图片失败'))
-      img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
-        const w = Math.max(1, Math.round(img.width * scale))
-        const h = Math.max(1, Math.round(img.height * scale))
-        const canvas = document.createElement('canvas')
-        canvas.width = w
-        canvas.height = h
-        const ctx = canvas.getContext('2d')
-        if (!ctx) {
-          resolve(String(reader.result || ''))
-          return
-        }
-        ctx.drawImage(img, 0, 0, w, h)
-        resolve(canvas.toDataURL('image/jpeg', 0.82))
-      }
-      img.src = String(reader.result || '')
-    }
-    reader.readAsDataURL(file)
-  })
-}
-
-async function handleReplyImageChange(evt: Event) {
-  const input = evt.target as HTMLInputElement | null
-  const files = Array.from(input?.files || [])
-  if (!files.length) return
-  const remain = Math.max(0, 3 - replyImages.value.length)
-  for (const file of files.slice(0, remain)) {
-    try {
-      const dataUrl = await compressImageToDataUrl(file)
-      replyImages.value.push(dataUrl)
-    } catch {
-      ElMessage.warning(`截图 ${file.name} 处理失败`)
-    }
-  }
-  if (input) input.value = ''
-}
-
-function removeReplyImage(idx: number) {
-  replyImages.value.splice(idx, 1)
-}
-
 function openLoveProfileDrawer() {
   if (loveProfile.value) {
     syncLoveFormFromProfile(loveProfile.value)
   }
   loveProfileDrawerVisible.value = true
-}
-
-function toggleTraitTag(list: string[], tag: string) {
-  const idx = list.indexOf(tag)
-  if (idx >= 0) {
-    list.splice(idx, 1)
-  } else if (list.length < 8) {
-    list.push(tag)
-  } else {
-    ElMessage.warning('最多选择 8 个标签')
-  }
-}
-
-function addCustomPartnerTrait() {
-  const val = customPartnerTrait.value.trim()
-  if (!val) return
-  if (loveForm.partner_traits.includes(val)) {
-    customPartnerTrait.value = ''
-    return
-  }
-  if (loveForm.partner_traits.length >= 8) {
-    ElMessage.warning('对方标签最多添加 8 个')
-    return
-  }
-  loveForm.partner_traits.push(val.slice(0, 24))
-  customPartnerTrait.value = ''
 }
 
 async function handleSaveLoveProfile() {
@@ -743,59 +657,17 @@ function getRenderedMarkdown(msg: ChatBubble): string {
   return html
 }
 
-function createStreamFlusher(
+function startStreamFlusher(
   target: ChatBubble,
   onScrolled: () => void,
-): {
-  pushReasoning: (chunk: string) => void
-  pushDelta: (chunk: string) => void
-  flush: () => void
-  dispose: () => void
-} {
-  let pendingReasoning = ''
-  let pendingDelta = ''
-  let timer: number | null = null
-
-  const flush = () => {
-    if (timer !== null) {
-      window.clearTimeout(timer)
-      timer = null
-    }
-    let changed = false
-    if (pendingReasoning) {
-      target.reasoning = (target.reasoning || '') + pendingReasoning
-      pendingReasoning = ''
-      changed = true
-    }
-    if (pendingDelta) {
-      target.content += pendingDelta
-      pendingDelta = ''
-      changed = true
-    }
-    if (changed) {
-      onScrolled()
-    }
-  }
-
-  const schedule = () => {
-    if (timer !== null) return
-    timer = window.setTimeout(flush, 40)
-  }
-
-  activeStreamFlush = flush
+): StreamFlusher {
+  const flusher = createStreamFlusher(target, onScrolled)
+  activeStreamFlush = flusher.flush
   return {
-    pushReasoning: (chunk: string) => {
-      pendingReasoning += chunk
-      schedule()
-    },
-    pushDelta: (chunk: string) => {
-      pendingDelta += chunk
-      schedule()
-    },
-    flush,
+    ...flusher,
     dispose: () => {
-      flush()
-      if (activeStreamFlush === flush) {
+      flusher.dispose()
+      if (activeStreamFlush === flusher.flush) {
         activeStreamFlush = null
       }
     },
@@ -832,7 +704,7 @@ async function sendPromptText(text: string, appendUserBubble = true) {
   messages.value.push(assistantMsg)
   await scrollToBottom(true)
 
-  const flusher = createStreamFlusher(assistantMsg, () => {
+  const flusher = startStreamFlusher(assistantMsg, () => {
     void scrollToBottom(false)
   })
   try {
@@ -975,7 +847,7 @@ async function handleSubmitReplyHelper() {
   messages.value.push(userBubble, assistantMsg)
   await scrollToBottom(true)
 
-  const flusher = createStreamFlusher(assistantMsg, () => {
+  const flusher = startStreamFlusher(assistantMsg, () => {
     void scrollToBottom(false)
   })
   try {
@@ -1114,7 +986,7 @@ async function handleSubmitSoftenDraft() {
   messages.value.push(userBubble, assistantMsg)
   await scrollToBottom(true)
 
-  const flusher = createStreamFlusher(assistantMsg, () => {
+  const flusher = startStreamFlusher(assistantMsg, () => {
     void scrollToBottom(false)
   })
   try {
@@ -1734,426 +1606,50 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <el-drawer v-model="plazaDrawerVisible" title="AI 智能体广场" size="420px">
-      <div class="plaza-cats">
-        <button
-          v-for="cat in [
-            { k: 'all', l: '全部' },
-            { k: 'chat_coach', l: '话术' },
-            { k: 'dating', l: '约会' },
-            { k: 'relationship', l: '关系' },
-            { k: 'conflict', l: '修复' },
-            { k: 'healing', l: '疗愈' },
-          ]"
-          :key="cat.k"
-          type="button"
-          class="persona-chip"
-          :class="{ 'is-active': plazaCategory === cat.k }"
-          @click="plazaCategory = cat.k"
-        >
-          {{ cat.l }}
-        </button>
-      </div>
+    <PersonaPlazaDrawer
+      v-model:visible="plazaDrawerVisible"
+      :personas="personas"
+      :selected-persona-id="selectedPersonaId"
+      @select="selectPersona"
+    />
 
-      <div class="plaza-list">
-        <div
-          class="plaza-card"
-          :class="{ 'is-active': selectedPersonaId === undefined }"
-          @click="selectPersona(undefined)"
-        >
-          <div class="plaza-card-top">
-            <span class="plaza-emoji">✨</span>
-            <div>
-              <div class="plaza-name">默认直连对话</div>
-              <div class="plaza-desc">不使用特定角色，直接采用所选大模型配置与系统提示词</div>
-            </div>
-          </div>
-        </div>
+    <LoveProfileDrawer
+      v-model:visible="loveProfileDrawerVisible"
+      :presets="lovePresets"
+      :form="loveForm"
+      :saving="loveProfileSaving"
+      @save="handleSaveLoveProfile"
+      @clear="handleClearLoveProfile"
+    />
 
-        <div
-          v-for="p in plazaFilteredPersonas"
-          :key="p.id"
-          class="plaza-card"
-          :class="{ 'is-active': selectedPersonaId === p.id }"
-          @click="selectPersona(p.id)"
-        >
-          <div class="plaza-card-top">
-            <span class="plaza-emoji">{{ p.avatar_emoji }}</span>
-            <div style="flex: 1; min-width: 0">
-              <div class="plaza-name-row">
-                <span class="plaza-name">{{ p.name }}</span>
-                <span class="plaza-usage mono-num">{{ p.usage_count }} 次</span>
-              </div>
-              <div class="plaza-desc">{{ p.description }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </el-drawer>
+    <ReplyHelperDialog
+      v-model:visible="replyHelperVisible"
+      v-model:images="replyImages"
+      :presets="replyPresets"
+      :form="replyForm"
+      :love-profile-active="loveProfileActive"
+      :sending="sending"
+      @submit="handleSubmitReplyHelper"
+    />
 
-    <!-- 我的情感档案记忆卡抽屉 -->
-    <el-drawer v-model="loveProfileDrawerVisible" title="💞 我的情感背景记忆卡" size="460px">
-      <div class="love-drawer-body">
-        <div class="love-switch-banner">
-          <div>
-            <div class="love-switch-title">自动注入 AI 对话上下文</div>
-            <div class="love-switch-desc">
-              开启后，5 大情感智能体将自动结合你的真实处境，无需每次重复交代前情
-            </div>
-          </div>
-          <el-switch v-model="loveForm.auto_inject" />
-        </div>
+    <SoftenDraftDialog
+      v-model:visible="softenVisible"
+      :intensities="softenIntensities"
+      :form="softenForm"
+      :sending="sending"
+      @submit="handleSubmitSoftenDraft"
+    />
 
-        <el-form label-position="top" class="love-form">
-          <el-form-item label="当前所处的情感阶段">
-            <div class="chip-grid">
-              <button
-                v-for="st in lovePresets.stages"
-                :key="st.code"
-                type="button"
-                class="persona-chip"
-                :class="{ 'is-active': loveForm.relationship_stage === st.code }"
-                @click="
-                  loveForm.relationship_stage =
-                    loveForm.relationship_stage === st.code ? '' : st.code
-                "
-              >
-                <span>{{ st.emoji }}</span>
-                <span>{{ st.label }}</span>
-              </button>
-            </div>
-          </el-form-item>
-
-          <el-form-item label="对方称呼（可选，用于个性化称呼）">
-            <el-input
-              v-model="loveForm.partner_nickname"
-              maxlength="32"
-              placeholder="例如：TA、小林、学姐、男朋友"
-              clearable
-            />
-          </el-form-item>
-
-          <el-form-item label="对方性格 / 依恋特点（可多选，最多 8 个）">
-            <div class="chip-grid">
-              <button
-                v-for="tag in lovePresets.partner_trait_presets"
-                :key="tag"
-                type="button"
-                class="persona-chip"
-                :class="{ 'is-active': loveForm.partner_traits.includes(tag) }"
-                @click="toggleTraitTag(loveForm.partner_traits, tag)"
-              >
-                {{ tag }}
-              </button>
-            </div>
-            <div v-if="loveForm.partner_traits.length" class="selected-tags-row">
-              <el-tag
-                v-for="t in loveForm.partner_traits"
-                :key="t"
-                size="small"
-                closable
-                effect="plain"
-                @close="toggleTraitTag(loveForm.partner_traits, t)"
-              >
-                {{ t }}
-              </el-tag>
-            </div>
-            <div class="custom-tag-row">
-              <el-input
-                v-model="customPartnerTrait"
-                size="small"
-                maxlength="24"
-                placeholder="补充自定义标签，回车添加"
-                @keydown.enter.prevent="addCustomPartnerTrait"
-              />
-              <el-button size="small" plain @click="addCustomPartnerTrait">添加</el-button>
-            </div>
-          </el-form-item>
-
-          <el-form-item label="我自己的沟通特点（帮助 AI 避免制造内耗）">
-            <div class="chip-grid">
-              <button
-                v-for="tag in lovePresets.my_trait_presets"
-                :key="tag"
-                type="button"
-                class="persona-chip"
-                :class="{ 'is-active': loveForm.my_traits.includes(tag) }"
-                @click="toggleTraitTag(loveForm.my_traits, tag)"
-              >
-                {{ tag }}
-              </button>
-            </div>
-          </el-form-item>
-
-          <el-form-item label="当前最核心的情感诉求 / 目标">
-            <el-input
-              v-model="loveForm.relationship_goal"
-              maxlength="160"
-              placeholder="例如：自然推进确认关系 / 化解冷战僵局 / 找回恋爱新鲜感"
-              clearable
-            />
-          </el-form-item>
-
-          <el-form-item label="沟通雷区与注意事项">
-            <el-input
-              v-model="loveForm.communication_taboos"
-              maxlength="300"
-              placeholder="例如：对方反感连环追问和说教；异地时差 2 小时"
-              clearable
-            />
-          </el-form-item>
-
-          <el-form-item label="补充背景摘要">
-            <el-input
-              v-model="loveForm.background_notes"
-              type="textarea"
-              :rows="3"
-              maxlength="1200"
-              show-word-limit
-              placeholder="简述你们认识多久、最近卡在哪件事上，仅保存在你个人账号下严格隔离"
-            />
-          </el-form-item>
-        </el-form>
-
-        <div class="love-drawer-footer">
-          <el-button type="danger" plain @click="handleClearLoveProfile">清空档案</el-button>
-          <el-button type="primary" :loading="loveProfileSaving" @click="handleSaveLoveProfile">
-            保存并生效
-          </el-button>
-        </div>
-      </div>
-    </el-drawer>
-
-    <!-- 「帮我回消息 2.0 / 聊天截图识图拆解」快捷弹窗 -->
-    <el-dialog
-      v-model="replyHelperVisible"
-      title="💬 帮我回消息 2.0 · 识图拆解与高情商备选"
-      width="600px"
-      destroy-on-close
-    >
-      <el-form label-position="top">
-        <el-form-item label="微信聊天截图（可选，最多 3 张，自动识别双方发言与潜台词）">
-          <div class="upload-shot-row">
-            <div v-for="(imgUrl, i) in replyImages" :key="i" class="shot-thumb-box">
-              <img :src="imgUrl" class="shot-thumb-img" alt="聊天截图预览" />
-              <button type="button" class="shot-del-btn" @click="removeReplyImage(i)">×</button>
-            </div>
-            <button
-              v-if="replyImages.length < 3"
-              type="button"
-              class="shot-add-btn"
-              @click="replyFileInputRef?.click()"
-            >
-              <span>＋ 上传截图</span>
-              <small>{{ replyImages.length }}/3</small>
-            </button>
-            <input
-              ref="replyFileInputRef"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              style="display: none"
-              @change="handleReplyImageChange"
-            />
-          </div>
-          <div class="vision-status-hint">
-            {{
-              replyPresets.has_vision_model
-                ? `👁️ 已就绪识图引擎：${replyPresets.vision_model_label}`
-                : '💡 上传截图需先在「AI 模型配置」启用 deepseek-flash 或通义千问 VL（未填 Key 时为演示模式）'
-            }}
-          </div>
-        </el-form-item>
-
-        <el-form-item label="粘贴对方发来的原话 / 补充说明（上传截图时可选）">
-          <el-input
-            v-model="replyForm.partner_message"
-            type="textarea"
-            :rows="3"
-            maxlength="2000"
-            show-word-limit
-            placeholder="例如：最近项目真的太忙了，改天有空再约你吧"
-          />
-        </el-form-item>
-
-        <el-form-item label="当前互动场景">
-          <div class="chip-grid">
-            <button
-              v-for="sc in replyPresets.scenes"
-              :key="sc.code"
-              type="button"
-              class="persona-chip"
-              :class="{ 'is-active': replyForm.scene === sc.code }"
-              :title="sc.desc"
-              @click="replyForm.scene = sc.code"
-            >
-              {{ sc.label }}
-            </button>
-          </div>
-        </el-form-item>
-
-        <el-form-item label="期望回复语气">
-          <div class="tone-grid">
-            <button
-              v-for="tn in replyPresets.tones"
-              :key="tn.code"
-              type="button"
-              class="tone-card"
-              :class="{ 'is-active': replyForm.tone === tn.code }"
-              @click="replyForm.tone = tn.code"
-            >
-              <span class="tone-name">{{ tn.label }}</span>
-              <span class="tone-desc">{{ tn.desc }}</span>
-            </button>
-          </div>
-        </el-form-item>
-
-        <el-form-item label="我真实想表达的核心意思（可选）">
-          <el-input
-            v-model="replyForm.my_intent"
-            maxlength="400"
-            placeholder="例如：想体面收尾不显得粘人，同时留个轻松小钩子"
-            clearable
-          />
-        </el-form-item>
-
-        <el-form-item label="前文背景补充（可选）">
-          <el-input
-            v-model="replyForm.context"
-            maxlength="800"
-            placeholder="例如：之前聊得很热络，这两天回复间隔突然拉长"
-            clearable
-          />
-        </el-form-item>
-      </el-form>
-
-      <template #footer>
-        <div class="reply-dialog-footer">
-          <span class="reply-dialog-hint">
-            {{
-              loveProfileActive
-                ? '💞 将自动结合你的情感档案记忆卡生成建议'
-                : '💡 搭配「情感档案」记忆卡效果更贴合'
-            }}
-          </span>
-          <div>
-            <el-button @click="replyHelperVisible = false">取消</el-button>
-            <el-button type="primary" :loading="sending" @click="handleSubmitReplyHelper">
-              立即拆解并生成 3 条回复
-            </el-button>
-          </div>
-        </div>
-      </template>
-    </el-dialog>
-
-    <!-- 「先别发！」情绪降温与话术柔化弹窗 -->
-    <el-dialog
-      v-model="softenVisible"
-      title="🧊 先别发！情绪降温与话术柔化器"
-      width="560px"
-      destroy-on-close
-    >
-      <el-form label-position="top">
-        <el-form-item label="把气头上/委屈时打好的草稿贴进来" required>
-          <el-input
-            v-model="softenForm.draft_message"
-            type="textarea"
-            :rows="3"
-            maxlength="2000"
-            show-word-limit
-            placeholder="例如：算了随便你吧，反正你从来也不在乎我的感受"
-          />
-        </el-form-item>
-
-        <el-form-item label="此刻你的情绪温度">
-          <div class="tone-grid">
-            <button
-              v-for="lv in softenIntensities"
-              :key="lv.code"
-              type="button"
-              class="tone-card"
-              :class="{ 'is-active': softenForm.intensity === lv.code }"
-              @click="softenForm.intensity = lv.code"
-            >
-              <span class="tone-name">{{ lv.label }}</span>
-              <span class="tone-desc">{{ lv.desc }}</span>
-            </button>
-          </div>
-        </el-form-item>
-
-        <el-form-item label="前情原因（可选）">
-          <el-input
-            v-model="softenForm.context"
-            maxlength="800"
-            placeholder="例如：约定好一起吃晚饭，对方临时放鸽子还没道歉"
-            clearable
-          />
-        </el-form-item>
-      </el-form>
-
-      <template #footer>
-        <div class="reply-dialog-footer">
-          <span class="reply-dialog-hint">🌿 帮你既不委屈自己、又不把关系推向对抗</span>
-          <div>
-            <el-button @click="softenVisible = false">取消</el-button>
-            <el-button type="primary" :loading="sending" @click="handleSubmitSoftenDraft">
-              降温改写为 3 个版本
-            </el-button>
-          </div>
-        </div>
-      </template>
-    </el-dialog>
-
-    <!-- 高情商话术收藏夹抽屉 -->
-    <el-drawer v-model="favoritesDrawerVisible" title="⭐ 高情商话术收藏夹" size="440px">
-      <div class="plaza-cats" style="margin-bottom: 12px">
-        <button
-          v-for="cat in [
-            { k: 'all', l: '全部' },
-            { k: 'reply_helper', l: '回消息' },
-            { k: 'soften', l: '先别发' },
-            { k: 'chat', l: '对话' },
-            { k: 'custom', l: '自定义' },
-          ]"
-          :key="cat.k"
-          type="button"
-          class="persona-chip"
-          :class="{ 'is-active': favoriteFilter === cat.k }"
-          @click="favoriteFilter = cat.k; void loadFavorites()"
-        >
-          {{ cat.l }}
-        </button>
-      </div>
-
-      <div class="fav-add-box">
-        <el-input
-          v-model="newFavContent"
-          type="textarea"
-          :rows="2"
-          placeholder="手动存入一句高情商话术/破冰金句..."
-          maxlength="1200"
-        />
-        <div class="fav-add-row">
-          <el-input v-model="newFavNote" size="small" placeholder="适用备注（可选）" clearable />
-          <el-button size="small" type="primary" plain @click="handleAddManualFavorite">保存</el-button>
-        </div>
-      </div>
-
-      <div v-loading="favoritesLoading" class="fav-list">
-        <el-empty v-if="favoriteItems.length === 0" description="暂无收藏话术，可在对话或工具结果中点击「⭐ 收藏」" />
-        <div v-for="fav in favoriteItems" :key="fav.id" class="fav-card">
-          <div class="fav-head">
-            <el-tag size="small" effect="plain">{{ fav.scene_label || fav.category }}</el-tag>
-            <div>
-              <el-button link size="small" type="primary" @click="copyText(fav.content)">复制</el-button>
-              <el-button link size="small" type="danger" @click="handleDeleteFavorite(fav.id)">删除</el-button>
-            </div>
-          </div>
-          <div class="fav-content">{{ fav.content }}</div>
-          <div v-if="fav.note" class="fav-note">备注：{{ fav.note }}</div>
-        </div>
-      </div>
-    </el-drawer>
+    <FavoritesDrawer
+      v-model:visible="favoritesDrawerVisible"
+      v-model:filter="favoriteFilter"
+      :items="favoriteItems"
+      :loading="favoritesLoading"
+      @filter-change="loadFavorites"
+      @add-manual="handleAddManualFavorite"
+      @copy="copyText"
+      @delete="handleDeleteFavorite"
+    />
   </div>
 </template>
 
@@ -2713,70 +2209,6 @@ onBeforeUnmount(() => {
   color: #ffffff;
 }
 
-.plaza-cats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-
-.plaza-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.plaza-card {
-  border: 1px solid var(--ailove-border);
-  background: var(--ailove-surface);
-  border-radius: 12px;
-  padding: 12px 14px;
-  cursor: pointer;
-  transition: all 0.18s;
-}
-
-.plaza-card:hover,
-.plaza-card.is-active {
-  border-color: var(--ailove-brand-500);
-  background: var(--ailove-brand-50);
-}
-
-.plaza-card-top {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.plaza-emoji {
-  font-size: 22px;
-  line-height: 1.2;
-}
-
-.plaza-name-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.plaza-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ailove-ink-primary);
-}
-
-.plaza-usage {
-  font-size: 11.5px;
-  color: var(--ailove-ink-muted);
-}
-
-.plaza-desc {
-  margin-top: 4px;
-  font-size: 12.5px;
-  color: var(--ailove-ink-secondary);
-  line-height: 1.5;
-}
-
 .history-item.is-pinned {
   border-left: 3px solid var(--ailove-brand-500);
 }
@@ -2901,113 +2333,6 @@ onBeforeUnmount(() => {
   color: #ffffff;
 }
 
-.love-drawer-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.love-switch-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--ailove-brand-50);
-  border: 1px solid var(--ailove-brand-200);
-}
-
-.love-switch-title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ailove-ink-primary);
-}
-
-.love-switch-desc {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--ailove-ink-secondary);
-  line-height: 1.5;
-}
-
-.chip-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.selected-tags-row {
-  margin-top: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.custom-tag-row {
-  margin-top: 8px;
-  display: flex;
-  gap: 8px;
-}
-
-.love-drawer-footer {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 10px;
-  border-top: 1px solid var(--ailove-border);
-}
-
-.tone-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
-}
-
-.tone-card {
-  text-align: left;
-  padding: 9px 11px;
-  border-radius: 10px;
-  border: 1px solid var(--ailove-border);
-  background: var(--ailove-subtle);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  transition: all 0.15s;
-}
-
-.tone-card:hover,
-.tone-card.is-active {
-  border-color: var(--ailove-brand-500);
-  background: var(--ailove-brand-50);
-}
-
-.tone-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ailove-ink-primary);
-}
-
-.tone-desc {
-  font-size: 11.5px;
-  color: var(--ailove-ink-secondary);
-  line-height: 1.4;
-}
-
-.reply-dialog-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.reply-dialog-hint {
-  font-size: 12px;
-  color: var(--ailove-ink-muted);
-}
-
 .history-foot-ops {
   display: flex;
   gap: 8px;
@@ -3024,112 +2349,6 @@ onBeforeUnmount(() => {
   color: #92400e;
   font-size: 12.5px;
   margin-bottom: 10px;
-}
-
-.upload-shot-row {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.shot-thumb-box {
-  position: relative;
-  width: 78px;
-  height: 78px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--ailove-border);
-}
-
-.shot-thumb-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.shot-del-btn {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  cursor: pointer;
-  line-height: 1;
-}
-
-.shot-add-btn {
-  width: 78px;
-  height: 78px;
-  border-radius: 10px;
-  border: 1px dashed var(--ailove-brand-400);
-  background: var(--ailove-brand-50);
-  color: var(--ailove-brand-600);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 12px;
-}
-
-.vision-status-hint {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--ailove-ink-muted);
-}
-
-.fav-add-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
-  padding: 10px;
-  border-radius: 10px;
-  background: var(--ailove-subtle);
-  border: 1px solid var(--ailove-border);
-}
-
-.fav-add-row {
-  display: flex;
-  gap: 8px;
-}
-
-.fav-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.fav-card {
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid var(--ailove-border);
-  background: #fff;
-}
-
-.fav-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
-.fav-content {
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--ailove-ink-primary);
-  white-space: pre-wrap;
-}
-
-.fav-note {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--ailove-ink-muted);
 }
 
 .skill-citation-box {

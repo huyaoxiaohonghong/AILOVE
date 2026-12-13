@@ -87,8 +87,8 @@ def rate_limit(
                     utype = str(payload.get("type", "web")).strip()
                     if sub:
                         ident = f"u:{utype}:{sub}"
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("Rate limit token parse fallback to IP: %s", exc)
         if not ident:
             ident = f"ip:{extract_client_ip(request)}"
 
