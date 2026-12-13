@@ -1,0 +1,32 @@
+# AILOVE Caddy v2 自动 HTTPS 反向代理模板（零手工维护证书，2C2G 极简方案）
+# 用法：将 your-domain.example.com 替换为已解析到本机公网 IP 的域名后，放到 /etc/caddy/Caddyfile
+
+your-domain.example.com {
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	@sse {
+		path_regexp ^/api/v1/.+/stream$
+	}
+
+	# SSE 流式接口禁用响应缓冲（flush_interval -1 实现毫秒级首字渲染）
+	reverse_proxy @sse 127.0.0.1:8080 {
+		flush_interval -1
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 300s
+		}
+	}
+
+	# Web 管理端与常规 REST API
+	reverse_proxy 127.0.0.1:8080 {
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 120s
+		}
+	}
+}

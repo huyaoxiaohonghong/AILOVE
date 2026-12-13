@@ -338,6 +338,22 @@ async def _repo_get_kb(kb_id: int) -> dict[str, Any] | None:
         return dict(item) if item else None
 
 
+async def _repo_get_kbs_by_ids(kb_ids: list[int]) -> dict[int, dict[str, Any]]:
+    clean_ids = list(dict.fromkeys(int(i) for i in kb_ids))
+    if not clean_ids:
+        return {}
+    try:
+        factory = get_session_factory()
+        async with factory() as session:
+            rows = (
+                await session.execute(select(KBWikiBase).where(KBWikiBase.id.in_(clean_ids)))
+            ).scalars().all()
+            return {int(r.id): _kb_row_to_dict(r) for r in rows}
+    except (SQLAlchemyError, OSError) as exc:
+        logger.debug("KB batch lookup fallback to mem: %s", exc)
+        return {kid: dict(_mem_kbs[kid]) for kid in clean_ids if kid in _mem_kbs}
+
+
 async def _repo_create_kb(fields: dict[str, Any]) -> dict[str, Any]:
     now = _now_utc_naive()
     try:

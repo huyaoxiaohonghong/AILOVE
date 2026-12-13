@@ -10,7 +10,7 @@ from app.services.kb_store import (
     _SKILL_CMD_RE,
     _STOPWORDS,
     _extract_summary_line,
-    _repo_get_kb,
+    _repo_get_kbs_by_ids,
     _repo_get_skill,
     _repo_inc_skill_usage,
     _repo_list_pages,
@@ -49,23 +49,37 @@ def _tokenize_query(text: str) -> list[str]:
     return tokens[:45]
 
 
-async def list_callable_skills(*, owner_scope: str, role: str) -> list[dict[str, Any]]:
+async def _list_callable_skills_with_kbs(
+    *, owner_scope: str, role: str
+) -> tuple[list[dict[str, Any]], dict[int, dict[str, Any]]]:
     all_skills = await _repo_list_skills()
     perms = await _role_permissions(role)
     can_admin_view = has_permission(perms, "kb:view") or has_permission(perms, "kb:manage")
+    allowed: list[dict[str, Any]] = [
+        sk
+        for sk in all_skills
+        if sk.get("is_enabled", True)
+        and (sk.get("visibility") == "public" or sk["owner_scope"] == owner_scope or can_admin_view)
+    ]
+    if not allowed:
+        return [], {}
+
+    kbs_by_id = await _repo_get_kbs_by_ids([int(sk["kb_id"]) for sk in allowed])
     out: list[dict[str, Any]] = []
-    for sk in all_skills:
-        if not sk.get("is_enabled", True):
-            continue
-        if sk.get("visibility") == "public" or sk["owner_scope"] == owner_scope or can_admin_view:
-            kb = await _repo_get_kb(int(sk["kb_id"]))
-            item = dict(sk)
-            item["kb_name"] = kb["name"] if kb else sk["name"]
-            item["page_count"] = int(kb.get("page_count") or 0) if kb else 0
-            item["source_count"] = int(kb.get("source_count") or 0) if kb else 0
-            item["is_owner"] = sk["owner_scope"] == owner_scope
-            out.append(item)
-    return out
+    for sk in allowed:
+        kb = kbs_by_id.get(int(sk["kb_id"]))
+        item = dict(sk)
+        item["kb_name"] = kb["name"] if kb else sk["name"]
+        item["page_count"] = int(kb.get("page_count") or 0) if kb else 0
+        item["source_count"] = int(kb.get("source_count") or 0) if kb else 0
+        item["is_owner"] = sk["owner_scope"] == owner_scope
+        out.append(item)
+    return out, kbs_by_id
+
+
+async def list_callable_skills(*, owner_scope: str, role: str) -> list[dict[str, Any]]:
+    skills, _ = await _list_callable_skills_with_kbs(owner_scope=owner_scope, role=role)
+    return skills
 
 
 def _score_skill_match(skill: dict[str, Any], query: str, index_md: str) -> float:
@@ -222,7 +236,9 @@ async def resolve_and_execute_skills(
     auto_match_skills: bool = True,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     """在 AI 对话/流式回复前自动或显式调用已挂载的知识库 Skill，组装 Grounded Wiki 上下文与引用溯源。"""
-    callable_skills = await list_callable_skills(owner_scope=owner_scope, role=role)
+    callable_skills, kbs_by_id = await _list_callable_skills_with_kbs(
+        owner_scope=owner_scope, role=role
+    )
     if not callable_skills:
         return [], []
 
@@ -250,7 +266,7 @@ async def resolve_and_execute_skills(
     if not chosen and auto_match_skills:
         scored_skills: list[tuple[float, dict[str, Any]]] = []
         for sk in callable_skills:
-            kb = await _repo_get_kb(int(sk["kb_id"]))
+            kb = kbs_by_id.get(int(sk["kb_id"]))
             sc = _score_skill_match(sk, user_message, kb.get("index_md", "") if kb else "")
             if sc >= 6.0:
                 scored_skills.append((sc, sk))
@@ -266,7 +282,7 @@ async def resolve_and_execute_skills(
 
     for sk, reason in chosen[:3]:
         kb_id = int(sk["kb_id"])
-        kb = await _repo_get_kb(kb_id)
+        kb = kbs_by_id.get(kb_id)
         if kb is None:
             continue
         pages = await _repo_list_pages(kb_id, include_content=True)
