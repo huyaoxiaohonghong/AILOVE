@@ -7,14 +7,14 @@ import { ChatDotRound, Collection, MagicStick } from '@element-plus/icons-vue'
 import {
   Delete,
   Download,
-  Files,
-  FolderOpened,
   Plus,
-  Reading,
   Refresh,
   Search,
   Upload,
 } from '@/components/icons/nbIcons'
+import KbCreateDialog from './components/KbCreateDialog.vue'
+import KbImportBundleDialog from './components/KbImportBundleDialog.vue'
+import KbSkillTab from './components/KbSkillTab.vue'
 import {
   compileKbWiki,
   createKbBase,
@@ -106,8 +106,6 @@ const createForm = reactive({
 // 整包导入（文件 + SKILL.md）弹窗
 const importVisible = ref(false)
 const importMode = ref<'zip' | 'folder'>('zip')
-const bundleZipInputRef = ref<HTMLInputElement | null>(null)
-const bundleFolderInputRef = ref<HTMLInputElement | null>(null)
 const selectedZipFile = ref<File | null>(null)
 const selectedFolderFiles = ref<File[]>([])
 const importForm = reactive({
@@ -430,18 +428,6 @@ async function handleExportZip() {
 function goPlaygroundWithSkill() {
   if (!detail.value?.skill) return
   void router.push({ path: '/ai-playground', query: { skill_id: String(detail.value.skill.id) } })
-}
-
-function onBundleZipChange(e: Event) {
-  const input = e.target as HTMLInputElement
-  selectedZipFile.value = input.files?.[0] || null
-  input.value = ''
-}
-
-function onBundleFolderChange(e: Event) {
-  const input = e.target as HTMLInputElement
-  selectedFolderFiles.value = Array.from(input.files || [])
-  input.value = ''
 }
 
 async function handleImportBundle() {
@@ -794,109 +780,18 @@ onMounted(() => {
 
             <!-- Tab 3: SKILL.md 技能封装与测试 -->
             <el-tab-pane label="SKILL.md 技能工坊" name="skill">
-              <div class="skill-layout">
-                <div class="skill-form-card">
-                  <div class="card-head">
-                    <strong>将当前知识库封装为可调用 Skill</strong>
-                    <el-switch
-                      v-if="detail?.skill && canManage"
-                      :model-value="detail.skill.is_enabled"
-                      active-text="已启用调用"
-                      inactive-text="已暂停"
-                      @change="(val: boolean) => handleToggleSkillEnabled(val)"
-                    />
-                  </div>
-                  <el-form label-width="96px" size="small">
-                    <el-form-item label="Skill 名称">
-                      <el-input v-model="skillForm.name" :disabled="!canManage" />
-                    </el-form-item>
-                    <el-form-item label="触发 Slug">
-                      <el-input
-                        v-model="skillForm.slug"
-                        :disabled="!canManage || Boolean(detail?.skill)"
-                        placeholder="支持 /skill:slug 直接呼出"
-                      />
-                    </el-form-item>
-                    <el-form-item label="触发关键词">
-                      <el-input
-                        v-model="skillForm.triggersText"
-                        :disabled="!canManage"
-                        placeholder="逗号分隔，如：沟通技巧, 已读不回, 约会复盘"
-                      />
-                    </el-form-item>
-                    <el-form-item label="场景描述">
-                      <el-input v-model="skillForm.description" :disabled="!canManage" />
-                    </el-form-item>
-                    <el-form-item label="可见范围">
-                      <el-select v-model="skillForm.visibility" :disabled="!canManage" style="width: 160px">
-                        <el-option label="私有（仅自己可见调用）" value="private" />
-                        <el-option label="公开（全平台与小程序可用）" value="public" />
-                      </el-select>
-                    </el-form-item>
-                    <el-form-item label="SKILL.md">
-                      <el-input
-                        v-model="skillForm.skill_md"
-                        type="textarea"
-                        :rows="11"
-                        :disabled="!canManage"
-                        class="mono-editor"
-                        placeholder="留空点击下方「生成并发布」将自动按 LLM Wiki 标准生成带 YAML Frontmatter 的 SKILL.md"
-                      />
-                    </el-form-item>
-                  </el-form>
-                  <div v-if="canManage" class="skill-btn-row">
-                    <el-button
-                      type="primary"
-                      :loading="publishingSkill"
-                      :icon="MagicStick"
-                      @click="handlePublishSkill(false)"
-                    >
-                      保存并激活 Skill
-                    </el-button>
-                    <el-button
-                      plain
-                      :loading="publishingSkill"
-                      @click="handlePublishSkill(true)"
-                    >
-                      按最新索引重建 SKILL.md
-                    </el-button>
-                  </div>
-                </div>
-
-                <!-- 在线检索测试 -->
-                <div class="skill-test-card">
-                  <div class="card-head">
-                    <strong><el-icon><Reading /></el-icon> 在线测试 Skill 命中与引用效果</strong>
-                    <el-tag v-if="detail?.skill" size="small" type="success" effect="plain">
-                      已调用 {{ detail.skill.usage_count }} 次
-                    </el-tag>
-                  </div>
-                  <div class="test-input-row">
-                    <el-input
-                      v-model="testQueryText"
-                      placeholder="输入业务问题，验证能精准命中哪些 Wiki 词条..."
-                      @keyup.enter="handleTestSkillQuery"
-                    />
-                    <el-button type="primary" :loading="testingQuery" @click="handleTestSkillQuery">
-                      检索测试
-                    </el-button>
-                  </div>
-                  <el-empty v-if="testCitations.length === 0" description="输入问题测试 LLM Wiki 检索排序与 1 跳互链扩展" />
-                  <div v-else class="citation-list">
-                    <div v-for="c in testCitations" :key="`${c.page_path}-${c.title}`" class="citation-card">
-                      <div class="cite-top">
-                        <strong>{{ c.title }}</strong>
-                        <div>
-                          <el-tag size="small" effect="plain">{{ c.via }}</el-tag>
-                          <el-tag size="small" type="info" style="margin-left: 6px">相关性 {{ c.score }}</el-tag>
-                        </div>
-                      </div>
-                      <div class="cite-path">{{ c.page_path }}</div>
-                      <p class="cite-excerpt">{{ c.excerpt }}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <KbSkillTab
+                v-model:test-query-text="testQueryText"
+                :detail="detail"
+                :can-manage="canManage"
+                :skill-form="skillForm"
+                :publishing-skill="publishingSkill"
+                :testing-query="testingQuery"
+                :test-citations="testCitations"
+                @toggle-enabled="handleToggleSkillEnabled"
+                @publish="handlePublishSkill"
+                @test-query="handleTestSkillQuery"
+              />
             </el-tab-pane>
 
             <!-- Tab 4: Lint 健康体检 -->
@@ -959,101 +854,22 @@ python3 scripts/llm_wiki_skill_cli.py upload ./my-skill.zip \
       </main>
     </div>
 
-    <!-- 新建知识库弹窗 -->
-    <el-dialog v-model="createVisible" title="新建 LLM Wiki 知识库" width="480px">
-      <el-form label-width="92px">
-        <el-form-item label="名称" required>
-          <el-input v-model="createForm.name" placeholder="例如：高情商恋爱实战手册" />
-        </el-form-item>
-        <el-form-item label="Slug">
-          <el-input v-model="createForm.slug" placeholder="留空自动生成（如 love-manual）" />
-        </el-form-item>
-        <el-form-item label="简介">
-          <el-input v-model="createForm.description" type="textarea" :rows="2" placeholder="说明知识库包含哪些主题..." />
-        </el-form-item>
-        <el-form-item label="可见范围">
-          <el-select v-model="createForm.visibility" style="width: 100%">
-            <el-option label="私有（仅自己账号与小程序可见）" value="private" />
-            <el-option label="公开（全站与小程序用户均可调用）" value="public" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="createVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleCreateKb">确认创建</el-button>
-      </template>
-    </el-dialog>
+    <KbCreateDialog
+      v-model:visible="createVisible"
+      :form="createForm"
+      @submit="handleCreateKb"
+    />
 
-    <!-- 整包上传 (文件 + SKILL.md) 弹窗 -->
-    <el-dialog v-model="importVisible" title="整包上传（本地文件 + SKILL.md）" width="540px">
-      <el-alert
-        type="success"
-        :closable="false"
-        show-icon
-        title="支持整个本地文件夹或 .zip 压缩包一次上传"
-        description="包内包含 SKILL.md（及可选 wiki/、raw/、SCHEMA.md、index.md、log.md），云端将自动解析目录、编译缺失词条并立刻激活为可调用 Skill。"
-        style="margin-bottom: 14px"
-      />
-      <el-tabs v-model="importMode" type="border-card" style="margin-bottom: 14px">
-        <el-tab-pane label="上传 .zip 整包" name="zip">
-          <input
-            ref="bundleZipInputRef"
-            type="file"
-            accept=".zip"
-            class="hidden-file-input"
-            @change="onBundleZipChange"
-          />
-          <div class="bundle-drop">
-            <el-button type="primary" plain :icon="Files" @click="bundleZipInputRef?.click()">
-              选择 .zip 压缩包
-            </el-button>
-            <span class="bundle-picked">
-              {{ selectedZipFile ? `已选：${selectedZipFile.name} (${formatSize(selectedZipFile.size)})` : '未选择文件（最大 20 MB）' }}
-            </span>
-          </div>
-        </el-tab-pane>
-        <el-tab-pane label="上传整个本地目录" name="folder">
-          <input
-            ref="bundleFolderInputRef"
-            type="file"
-            webkitdirectory
-            multiple
-            class="hidden-file-input"
-            @change="onBundleFolderChange"
-          />
-          <div class="bundle-drop">
-            <el-button type="primary" plain :icon="FolderOpened" @click="bundleFolderInputRef?.click()">
-              选择本地知识库文件夹
-            </el-button>
-            <span class="bundle-picked">
-              {{ selectedFolderFiles.length ? `已选目录内共 ${selectedFolderFiles.length} 个文件` : '将自动识别 SKILL.md、wiki/ 与 raw/ 文件' }}
-            </span>
-          </div>
-        </el-tab-pane>
-      </el-tabs>
-
-      <el-form label-width="110px" size="small">
-        <el-form-item label="自定义名称">
-          <el-input v-model="importForm.name" placeholder="留空自动读取 SKILL.md 中的 name" />
-        </el-form-item>
-        <el-form-item label="可见性">
-          <el-select v-model="importForm.visibility" style="width: 100%">
-            <el-option label="私有（仅自己可调用）" value="private" />
-            <el-option label="公开（团队与小程序可调用）" value="public" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="未编译文档处理">
-          <el-checkbox v-model="importForm.autoCompile">若无 wiki/ 则自动执行编译入库</el-checkbox>
-          <el-checkbox v-model="importForm.useLlm">优先用 LLM 深度编排</el-checkbox>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="importVisible = false">取消</el-button>
-        <el-button type="primary" :loading="importingBundle" @click="handleImportBundle">
-          上传整包并激活 Skill
-        </el-button>
-      </template>
-    </el-dialog>
+    <KbImportBundleDialog
+      v-model:visible="importVisible"
+      v-model:mode="importMode"
+      v-model:zip-file="selectedZipFile"
+      v-model:folder-files="selectedFolderFiles"
+      :form="importForm"
+      :importing="importingBundle"
+      :format-size="formatSize"
+      @submit="handleImportBundle"
+    />
   </div>
 </template>
 
@@ -1340,75 +1156,6 @@ python3 scripts/llm_wiki_skill_cli.py upload ./my-skill.zip \
   font-size: 12.5px;
 }
 
-.skill-layout {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 16px;
-}
-
-.skill-form-card,
-.skill-test-card {
-  padding: 14px;
-  border-radius: 10px;
-  border: 1px solid #eef0f4;
-  background: #fcfcfd;
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.skill-btn-row {
-  display: flex;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.test-input-row {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.citation-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: 420px;
-  overflow-y: auto;
-}
-
-.citation-card {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-}
-
-.cite-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.cite-path {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  color: #9ca3af;
-  margin-top: 2px;
-}
-
-.cite-excerpt {
-  margin: 6px 0 0;
-  font-size: 12.5px;
-  color: #4b5563;
-  line-height: 1.5;
-}
-
 .lint-grid {
   display: grid;
   grid-template-columns: 190px 1fr;
@@ -1451,17 +1198,5 @@ python3 scripts/llm_wiki_skill_cli.py upload ./my-skill.zip \
   font-size: 12.5px;
   line-height: 1.6;
   overflow-x: auto;
-}
-
-.bundle-drop {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 4px;
-}
-
-.bundle-picked {
-  font-size: 12.5px;
-  color: #4b5563;
 }
 </style>

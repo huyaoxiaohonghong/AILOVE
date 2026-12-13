@@ -1,10 +1,20 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import importlib.util
+import io
 import time
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
+from alembic.operations import Operations
+from alembic.runtime.migration import MigrationContext
+from sqlalchemy import create_engine, inspect
 
+from app.models import Base
 from app.services import kb_retriever, kb_store, kb_wiki_service, llm_conversation_store, session_service
 from app.services.kb_file_parser import BundleFileEntry
 from app.services.llm_service import llm_service
@@ -198,3 +208,38 @@ async def test_kb_retriever_uses_batched_kb_lookup_without_n_plus_one(
                 await kb_wiki_service.delete_kb(kid, owner_scope=owner_scope, role="user")
             except Exception:
                 pass
+
+
+def test_alembic_baseline_migration_offline_and_sqlite_roundtrip():
+    backend_dir = Path(__file__).resolve().parents[1]
+    buf = io.StringIO()
+    cfg = Config(str(backend_dir / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+
+    with contextlib.redirect_stdout(buf):
+        command.upgrade(cfg, "head", sql=True)
+    ddl_sql = buf.getvalue()
+
+    expected_tables = set(Base.metadata.tables.keys())
+    assert len(expected_tables) == 21
+    for tbl in expected_tables:
+        assert f"CREATE TABLE {tbl}" in ddl_sql
+
+    mig_path = backend_dir / "alembic" / "versions" / "0001_initial_schema.py"
+    spec = importlib.util.spec_from_file_location("alembic_0001_initial_schema", mig_path)
+    assert spec is not None and spec.loader is not None
+    mig_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mig_mod)
+
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as conn:
+        mc = MigrationContext.configure(conn)
+        with Operations.context(mc):
+            mig_mod.upgrade()
+        tables_after_up = set(inspect(conn).get_table_names())
+        assert expected_tables.issubset(tables_after_up)
+
+        with Operations.context(mc):
+            mig_mod.downgrade()
+        tables_after_down = set(inspect(conn).get_table_names())
+        assert len(tables_after_down & expected_tables) == 0
