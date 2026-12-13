@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
@@ -10,6 +10,9 @@ class AIConversation(Base, TimestampMixin):
     """AI 对话会话表。"""
 
     __tablename__ = "ai_conversations"
+    __table_args__ = (
+        Index("ix_ai_conv_owner_pin_upd", "user_type", "user_id", "is_pinned", "updated_at"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, comment="会话ID")

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_current_token_payload
 from app.api.v1.ai.chat import _resolve_identity
 from app.core.exceptions import BusinessException
+from app.core.rate_limit import rate_limit
 from app.schemas.common import ok
 from app.services import mascot_service
 
@@ -53,7 +54,11 @@ async def get_state(current_user: dict[str, Any] = Depends(get_current_token_pay
     return ok(state)
 
 
-@router.post("/interact", summary="上报对恋恋的触控互动手势并更新 PAD 与亲密度")
+@router.post(
+    "/interact",
+    summary="上报对恋恋的触控互动手势并更新 PAD 与亲密度",
+    dependencies=[Depends(rate_limit("mascot_interact", limit=60, window_seconds=60, by_user=True))],
+)
 async def interact(
     req: MascotInteractRequest,
     current_user: dict[str, Any] = Depends(get_current_token_payload),
@@ -69,7 +74,11 @@ async def interact(
     return ok(res)
 
 
-@router.post("/mood-checkin", summary="记录今日心情打卡并触发恋恋专属反馈")
+@router.post(
+    "/mood-checkin",
+    summary="记录今日心情打卡并触发恋恋专属反馈",
+    dependencies=[Depends(rate_limit("mascot_checkin", limit=20, window_seconds=60, by_user=True))],
+)
 async def mood_checkin(
     req: MoodCheckinRequest,
     current_user: dict[str, Any] = Depends(get_current_token_payload),
@@ -84,7 +93,11 @@ async def mood_checkin(
     return ok(res)
 
 
-@router.post("/profile-patch", summary="一键采纳恋恋提议的情感档案补丁")
+@router.post(
+    "/profile-patch",
+    summary="一键采纳恋恋提议的情感档案补丁",
+    dependencies=[Depends(rate_limit("mascot_patch", limit=20, window_seconds=60, by_user=True))],
+)
 async def apply_profile_patch(
     req: ProfilePatchRequest,
     current_user: dict[str, Any] = Depends(get_current_token_payload),

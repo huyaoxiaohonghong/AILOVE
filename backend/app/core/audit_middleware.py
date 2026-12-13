@@ -125,13 +125,15 @@ class AuditMiddleware:
         path: str = scope.get("path", "")
         method: str = scope.get("method", "GET").upper()
 
-        # SSE 流式对话与高频滑块请求不做请求体嗅探，确保 0 延迟与流式零缓冲
+        # SSE 流式对话、高频滑块及大体积文件上传请求不做请求体嗅探，确保 0 延迟与流式零缓冲
         is_api = path.startswith("/api/v1/")
         skip_sniff = (
             not is_api
             or method not in _WRITE_METHODS
-            or path.startswith("/api/v1/ai/chat/stream")
+            or path.endswith("/stream")
             or path.startswith("/api/v1/captcha/")
+            or path == "/api/v1/kb/import-bundle"
+            or (path.startswith("/api/v1/kb/bases/") and path.endswith("/sources"))
         )
 
         request_id = uuid.uuid4().hex[:16]

@@ -4,18 +4,18 @@ import asyncio
 import base64
 import hashlib
 import hmac
-import ipaddress
 import logging
 import time
 from collections.abc import Coroutine
 from datetime import datetime
 from typing import Any
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import quote_plus
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.core.exceptions import BusinessException
+from app.core.network import validate_outbound_url
 from app.db.redis import get_redis
 from app.services import sys_config_service
 
@@ -25,8 +25,6 @@ _SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
 _SUPPORTED_PROVIDERS = frozenset({"wecom", "feishu", "dingtalk", "generic"})
 _mem_cooldowns: dict[str, float] = {}
 _background_tasks: set[asyncio.Task[Any]] = set()
-_BLOCKED_HOSTNAMES = frozenset({"localhost", "localhost.localdomain"})
-_BLOCKED_HOST_SUFFIXES = (".local", ".localhost", ".internal")
 
 
 def _now_str() -> str:
@@ -129,34 +127,12 @@ async def _acquire_cooldown(dedup_key: str, cooldown_seconds: int) -> bool:
 
 
 def _validate_webhook_url(url: str) -> str:
-    clean = (url or "").strip()
-    if not clean or not (clean.startswith("https://") or clean.startswith("http://")):
-        raise BusinessException(
-            "请先在「告警通知 Webhook」中填写有效的 http(s):// 机器人地址并保存",
-            code=40061,
-        )
-    parsed = urlparse(clean)
-    host = (parsed.hostname or "").strip().lower().rstrip(".")
-    if not host:
-        raise BusinessException("Webhook 地址缺少有效主机名", code=40061)
-    if host in _BLOCKED_HOSTNAMES or host.endswith(_BLOCKED_HOST_SUFFIXES):
-        raise BusinessException("不允许将 Webhook 指向本机或内网域名", code=40061)
-    try:
-        ip_obj = ipaddress.ip_address(host)
-    except ValueError:
-        if "." not in host:
-            raise BusinessException("不允许将 Webhook 指向容器/内网短主机名", code=40061) from None
-    else:
-        if (
-            ip_obj.is_loopback
-            or ip_obj.is_private
-            or ip_obj.is_link_local
-            or ip_obj.is_multicast
-            or ip_obj.is_reserved
-            or ip_obj.is_unspecified
-        ):
-            raise BusinessException("不允许将 Webhook 指向内网、回环或保留 IP 地址", code=40061)
-    return clean
+    return validate_outbound_url(
+        url,
+        field_label="Webhook",
+        error_code=40061,
+        allow_private=False,
+    )
 
 
 def dispatch_alert_in_background(coro: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:

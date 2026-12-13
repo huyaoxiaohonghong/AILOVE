@@ -97,8 +97,8 @@ async def get_today_usage(owner_scope: str) -> tuple[int, int]:
         pipe.set(req_key, str(req_used), ex=172800)
         pipe.set(tok_key, str(tok_used), ex=172800)
         await pipe.execute()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Redis today usage cache write skipped: %s", exc)
 
     return req_used, tok_used
 
@@ -243,8 +243,8 @@ async def record_usage(
                 await pipe.execute()
             else:
                 await redis.delete(req_key, tok_key)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Redis usage increment skipped: %s", exc)
 
 
 def _build_date_axis(days: int) -> tuple[list[str], datetime, str]:

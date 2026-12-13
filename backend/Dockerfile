@@ -19,6 +19,11 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
 
+RUN useradd --create-home --shell /sbin/nologin --uid 1000 appuser \
+    && chown -R appuser:appuser /app
+
+USER appuser
+
 EXPOSE 8000
 
 # 2C2G 默认单 async worker（约省 160MB 内存，协程轻松承载百级并发 SSE）；4G+ 可通过 UVICORN_WORKERS=2 扩展

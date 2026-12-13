@@ -4,21 +4,32 @@ import base64
 import hashlib
 from functools import lru_cache
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
 from app.core.config import get_settings
 
 
-def _get_fernet() -> Fernet:
-    """基于应用密钥派生 32 字节 Fernet 对称加密密钥，用于安全落库大模型 API Key。"""
-    return _build_fernet(get_settings().JWT_SECRET_KEY)
+def _derive_fernet(secret_key: str, salt_prefix: bytes) -> Fernet:
+    digest = hashlib.sha256(salt_prefix + secret_key.encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
 
 
 @lru_cache(maxsize=4)
-def _build_fernet(secret_key: str) -> Fernet:
-    """按密钥缓存 Fernet 实例，避免每次加解密重复做 SHA-256 派生与对象构造。"""
-    digest = hashlib.sha256(b"ailove-ai-key-v1:" + secret_key.encode("utf-8")).digest()
-    return Fernet(base64.urlsafe_b64encode(digest))
+def _build_multi_fernet(data_key: str, jwt_key: str) -> MultiFernet:
+    """按密钥缓存 MultiFernet 实例：支持独立 DATA_ENCRYPTION_KEY 轮换并兼容历史 JWT_SECRET_KEY 密文。"""
+    clean_data = (data_key or "").strip()
+    clean_jwt = jwt_key or ""
+    legacy_fernet = _derive_fernet(clean_jwt, b"ailove-ai-key-v1:")
+    if clean_data and clean_data != clean_jwt:
+        primary_fernet = _derive_fernet(clean_data, b"ailove-data-key-v2:")
+        return MultiFernet([primary_fernet, legacy_fernet])
+    return MultiFernet([legacy_fernet])
+
+
+def _get_fernet() -> MultiFernet:
+    """基于独立数据加密密钥（或历史回退 JWT 密钥）派生 Fernet 实例，用于安全落库敏感凭据。"""
+    cfg = get_settings()
+    return _build_multi_fernet(cfg.DATA_ENCRYPTION_KEY, cfg.JWT_SECRET_KEY)
 
 
 def encrypt_secret(plain_text: str) -> str:

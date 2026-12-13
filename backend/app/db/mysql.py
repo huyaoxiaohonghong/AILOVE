@@ -79,8 +79,22 @@ _AI_CONVERSATIONS_EXTRA_COLUMNS: tuple[tuple[str, str], ...] = (
 )
 
 
+_INCREMENTAL_INDEXES: tuple[tuple[str, str, str], ...] = (
+    (
+        "ai_conversations",
+        "ix_ai_conv_owner_pin_upd",
+        "(`user_type`, `user_id`, `is_pinned`, `updated_at`)",
+    ),
+    (
+        "login_logs",
+        "ix_login_logs_created_status",
+        "(`created_at`, `status`)",
+    ),
+)
+
+
 async def _ensure_incremental_columns() -> None:
-    """为历史存量表幂等补齐新增列（弥补 create_all 不修改已有表的局限）。"""
+    """为历史存量表幂等补齐新增列与关键查询索引（弥补 create_all 不修改已有表的局限）。"""
     engine = init_mysql()
     async with engine.begin() as conn:
         rows = await conn.execute(
@@ -115,6 +129,19 @@ async def _ensure_incremental_columns() -> None:
             # 仅在首次升级补列时将存量老用户标记为已验证，避免升级后锁死既有用户
             await conn.execute(text("UPDATE `wechat_users` SET `invite_verified` = 1"))
             logger.info("Schema upgrade: added column wechat_users.invite_verified")
+
+        for tbl_name, idx_name, cols_sql in _INCREMENTAL_INDEXES:
+            idx_rows = await conn.execute(
+                text(
+                    "SELECT COUNT(1) FROM information_schema.STATISTICS "
+                    "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tbl AND INDEX_NAME = :idx"
+                ),
+                {"tbl": tbl_name, "idx": idx_name},
+            )
+            exists = int(idx_rows.scalar() or 0) > 0
+            if not exists:
+                await conn.execute(text(f"CREATE INDEX `{idx_name}` ON `{tbl_name}` {cols_sql}"))
+                logger.info("Schema upgrade: created index %s on %s", idx_name, tbl_name)
 
 
 async def ensure_tables() -> None:

@@ -58,7 +58,7 @@ services:
       --appendonly yes
       --save ""
       --maxmemory 96mb
-      --maxmemory-policy allkeys-lru
+      --maxmemory-policy volatile-lru
       --requirepass ${REDIS_PASSWORD:-ailove_redis_123456}
     ports:
       - "127.0.0.1:6379:6379"

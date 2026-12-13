@@ -3,10 +3,12 @@ from __future__ import annotations
 import ipaddress
 from collections.abc import Iterable
 from typing import Any
+from urllib.parse import urlparse
 
 from fastapi import Request
 
 from app.core.config import get_settings
+from app.core.exceptions import BusinessException
 
 # 仅信任来自回环/内网/Docker 网桥等可信反向代理节点的转发头，防止公网直连伪造
 _TRUSTED_PROXY_NETWORKS = (
@@ -114,3 +116,53 @@ def extract_client_ip_from_asgi(scope: dict[str, Any], *, default: str = "") -> 
         x_forwarded_for=x_forwarded_for,
         default=default,
     )
+
+
+_BLOCKED_HOSTNAMES = frozenset({"localhost", "localhost.localdomain"})
+_BLOCKED_HOST_SUFFIXES = (".local", ".localhost", ".internal")
+
+
+def validate_outbound_url(
+    url: str,
+    *,
+    field_label: str = "目标地址",
+    error_code: int = 40061,
+    allow_private: bool = False,
+) -> str:
+    """校验出站 URL 安全性，拦截内网、回环、元数据 IP 与未限定短主机名（防 SSRF）。"""
+    clean = (url or "").strip()
+    if not clean or not (clean.startswith("https://") or clean.startswith("http://")):
+        raise BusinessException(
+            f"请填写有效的 http(s):// {field_label}",
+            code=error_code,
+        )
+    parsed = urlparse(clean)
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host:
+        raise BusinessException(f"{field_label} 缺少有效主机名", code=error_code)
+
+    if not allow_private:
+        if host in _BLOCKED_HOSTNAMES or host.endswith(_BLOCKED_HOST_SUFFIXES):
+            raise BusinessException(f"不允许将 {field_label} 指向本机或内网域名", code=error_code)
+        try:
+            ip_obj = ipaddress.ip_address(host)
+        except ValueError:
+            if "." not in host:
+                raise BusinessException(
+                    f"不允许将 {field_label} 指向容器/内网短主机名", code=error_code
+                ) from None
+        else:
+            if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
+                ip_obj = ip_obj.ipv4_mapped
+            if (
+                ip_obj.is_loopback
+                or ip_obj.is_private
+                or ip_obj.is_link_local
+                or ip_obj.is_multicast
+                or ip_obj.is_reserved
+                or ip_obj.is_unspecified
+            ):
+                raise BusinessException(
+                    f"不允许将 {field_label} 指向内网、回环或保留 IP 地址", code=error_code
+                )
+    return clean

@@ -33,6 +33,8 @@ class Settings(BaseSettings):
 
     # 安全与 JWT 配置（默认 24 小时自动过期，支持多点登录与防爆破锁定）
     JWT_SECRET_KEY: str = "dev-only-secret-key-please-change-in-production"
+    # 可选独立数据库字段加密主密钥（用于解密与轮换存储的 API Key/SMTP 密码；留空时回退 JWT_SECRET_KEY）
+    DATA_ENCRYPTION_KEY: str = ""
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 小时
     MAX_SESSIONS_PER_USER: int = 5  # 单账号最多同时在线设备数

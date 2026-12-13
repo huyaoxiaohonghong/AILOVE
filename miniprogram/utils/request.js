@@ -4,6 +4,7 @@ const TOKEN_KEY = 'ailove_wx_token'
 const USER_KEY = 'ailove_wx_user'
 
 let _reloginHandler = null
+let _reloginPromise = null
 
 function getToken() {
   return wx.getStorageSync(TOKEN_KEY) || ''
@@ -35,10 +36,18 @@ function trySilentRelogin() {
   if (typeof _reloginHandler !== 'function') {
     return Promise.resolve(false)
   }
-  return Promise.resolve()
+  if (_reloginPromise) {
+    return _reloginPromise
+  }
+  _reloginPromise = Promise.resolve()
     .then(() => _reloginHandler())
     .then(() => Boolean(getToken()))
     .catch(() => false)
+    .then((ok) => {
+      _reloginPromise = null
+      return ok
+    })
+  return _reloginPromise
 }
 
 /**

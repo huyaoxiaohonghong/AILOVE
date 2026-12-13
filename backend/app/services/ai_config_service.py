@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import get_settings
 from app.core.crypto import decrypt_secret, encrypt_secret, mask_api_key
 from app.core.exceptions import BusinessException
+from app.core.network import validate_outbound_url
 from app.db.mysql import get_session_factory
 from app.db.redis import cache_delete, cache_get_json, cache_set_json
 from app.models.ai_model_config import AIModelConfig
@@ -285,6 +286,14 @@ async def create_ai_config(req: AIModelConfigCreate, admin_id: int) -> AIModelCo
         )
 
     plain_key = req.api_key.strip()
+    clean_base_url = (req.base_url or "").strip().rstrip("/")
+    if clean_base_url:
+        clean_base_url = validate_outbound_url(
+            clean_base_url,
+            field_label="模型 Base URL",
+            error_code=40042,
+            allow_private=get_settings().is_development,
+        )
     enc_key = encrypt_secret(plain_key)
     masked = mask_api_key(plain_key)
     merged_extra = dict(req.extra_params or {})
@@ -303,7 +312,7 @@ async def create_ai_config(req: AIModelConfigCreate, admin_id: int) -> AIModelCo
                 name=req.name.strip(),
                 provider=adapter.descriptor.code,
                 model_name=req.model_name.strip(),
-                base_url=req.base_url.strip().rstrip("/"),
+                base_url=clean_base_url,
                 api_key_encrypted=enc_key,
                 api_key_masked=masked,
                 temperature=req.temperature,
@@ -338,7 +347,7 @@ async def create_ai_config(req: AIModelConfigCreate, admin_id: int) -> AIModelCo
             "name": req.name.strip(),
             "provider": adapter.descriptor.code,
             "model_name": req.model_name.strip(),
-            "base_url": req.base_url.strip().rstrip("/"),
+            "base_url": clean_base_url,
             "api_key_encrypted": enc_key,
             "api_key_masked": masked,
             "temperature": req.temperature,
@@ -365,6 +374,17 @@ async def create_ai_config(req: AIModelConfigCreate, admin_id: int) -> AIModelCo
 async def update_ai_config(
     config_id: int, req: AIModelConfigUpdate, admin_id: int
 ) -> AIModelConfigItem:
+    clean_req_base_url: str | None = None
+    if req.base_url is not None:
+        clean_req_base_url = req.base_url.strip().rstrip("/")
+        if clean_req_base_url:
+            clean_req_base_url = validate_outbound_url(
+                clean_req_base_url,
+                field_label="模型 Base URL",
+                error_code=40042,
+                allow_private=get_settings().is_development,
+            )
+
     try:
         factory = get_session_factory()
         async with factory() as session:
@@ -378,8 +398,8 @@ async def update_ai_config(
                 row.name = req.name.strip()
             if req.model_name is not None:
                 row.model_name = req.model_name.strip()
-            if req.base_url is not None:
-                row.base_url = req.base_url.strip().rstrip("/")
+            if clean_req_base_url is not None:
+                row.base_url = clean_req_base_url
             if req.clear_api_key:
                 row.api_key_encrypted = ""
                 row.api_key_masked = ""
@@ -432,8 +452,8 @@ async def update_ai_config(
             rec["name"] = req.name.strip()
         if req.model_name is not None:
             rec["model_name"] = req.model_name.strip()
-        if req.base_url is not None:
-            rec["base_url"] = req.base_url.strip().rstrip("/")
+        if clean_req_base_url is not None:
+            rec["base_url"] = clean_req_base_url
         if req.clear_api_key:
             rec["api_key_encrypted"] = ""
             rec["api_key_masked"] = ""
@@ -758,6 +778,14 @@ async def test_ai_config_connection(config_id: int) -> dict[str, Any]:
             "reply_preview": "",
             "message": f"未找到提供商 {cfg.provider} 的适配器",
         }
+
+    if cfg.base_url.strip():
+        validate_outbound_url(
+            cfg.base_url.strip(),
+            field_label="模型 Base URL",
+            error_code=40042,
+            allow_private=get_settings().is_development,
+        )
 
     t0 = time.perf_counter()
     try:

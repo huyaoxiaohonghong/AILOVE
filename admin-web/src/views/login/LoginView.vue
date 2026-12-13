@@ -22,6 +22,9 @@ const appStore = useAppStore()
 const authStore = useAuthStore()
 
 const publicCfg = computed(() => appStore.publicConfig)
+const showDemoAdminHint = import.meta.env.DEV
+const demoAdminUser = import.meta.env.DEV ? 'admin' : ''
+const demoAdminPass = import.meta.env.DEV ? 'Admin123456' : ''
 const passwordMinLength = computed(() => Math.max(6, publicCfg.value.password_min_length || 8))
 const registrationAllowed = computed(
   () => publicCfg.value.registration_enabled && !publicCfg.value.maintenance_mode,
@@ -415,9 +418,10 @@ onBeforeUnmount(() => {
 })
 
 function fillDefaultAdmin() {
+  if (!import.meta.env.DEV) return
   activeTab.value = 'login'
-  loginForm.account = 'admin'
-  loginForm.password = 'Admin123456'
+  loginForm.account = demoAdminUser
+  loginForm.password = demoAdminPass
 }
 </script>
 
@@ -576,8 +580,8 @@ function fillDefaultAdmin() {
             立即登录
           </el-button>
 
-          <div class="auth-footer-hint">
-            <span>管理员演示账号：<code>admin</code> / <code>Admin123456</code></span>
+          <div v-if="showDemoAdminHint" class="auth-footer-hint">
+            <span>管理员演示账号：<code>{{ demoAdminUser }}</code> / <code>{{ demoAdminPass }}</code></span>
             <el-button link type="primary" size="small" @click="fillDefaultAdmin">
               一键填充
             </el-button>

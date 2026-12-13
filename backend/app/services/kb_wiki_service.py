@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import json
@@ -1811,9 +1812,9 @@ async def import_skill_bundle(
 ) -> dict[str, Any]:
     """整包导入本地文件 + SKILL.md（支持 .zip 整包或目录多文件），自动建库编译并激活 Skill。"""
     if zip_bytes:
-        parsed = parse_bundle_zip(zip_bytes)
+        parsed = await asyncio.to_thread(parse_bundle_zip, zip_bytes)
     elif file_entries:
-        parsed = classify_bundle_files(file_entries)
+        parsed = await asyncio.to_thread(classify_bundle_files, file_entries)
     else:
         raise BusinessException("请提供 .zip 整包或本地目录文件列表", code=40070)
 

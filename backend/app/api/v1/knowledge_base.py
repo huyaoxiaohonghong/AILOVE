@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import posixpath
@@ -108,7 +109,11 @@ async def delete_kb_base(
     return ok({"deleted_id": kb_id}, message="知识库已删除")
 
 
-@router.post("/bases/{kb_id}/sources", summary="上传本地文件到知识库 raw/ 层")
+@router.post(
+    "/bases/{kb_id}/sources",
+    summary="上传本地文件到知识库 raw/ 层",
+    dependencies=[Depends(rate_limit("kb_upload", limit=20, window_seconds=60, by_user=True))],
+)
 async def upload_kb_sources(
     kb_id: int,
     files: list[UploadFile] = File(...),
@@ -132,7 +137,7 @@ async def upload_kb_sources(
         rel_raw = str(rel_paths[idx]) if idx < len(rel_paths) and rel_paths[idx] else raw_name
         clean_rel = sanitize_rel_path(rel_raw)
         basename = posixpath.basename(clean_rel)
-        text, mime = extract_text_from_file(basename, raw_bytes)
+        text, mime = await asyncio.to_thread(extract_text_from_file, basename, raw_bytes)
         entries.append(
             BundleFileEntry(
                 rel_path=clean_rel,
@@ -327,6 +332,7 @@ async def export_kb_skill_zip(
 @router.post(
     "/import-bundle",
     summary="整包上传本地文件 + SKILL.md（支持 .zip 整包或本地文件夹多文件），自动建库编译并激活调用",
+    dependencies=[Depends(rate_limit("kb_import", limit=10, window_seconds=60, by_user=True))],
 )
 async def import_kb_skill_bundle(
     bundle_zip: UploadFile | None = File(default=None),
@@ -382,7 +388,11 @@ async def list_callable_kb_skills(current_user: dict[str, Any] = Depends(get_cur
     return ok({"items": items})
 
 
-@router.post("/skills/{skill_id}/test-query", summary="在线测试 Skill 对 LLM Wiki 词条的检索命中与引用结果")
+@router.post(
+    "/skills/{skill_id}/test-query",
+    summary="在线测试 Skill 对 LLM Wiki 词条的检索命中与引用结果",
+    dependencies=[Depends(rate_limit("kb_test_query", limit=30, window_seconds=60, by_user=True))],
+)
 async def test_kb_skill_query(
     skill_id: int,
     req: KBSkillTestQueryRequest,

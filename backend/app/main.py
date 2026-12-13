@@ -35,19 +35,23 @@ _BOOTSTRAP_LOCK_KEY = "ailove:bootstrap:lock"
 
 
 def _audit_security_settings() -> None:
-    """非开发环境下检测弱默认密钥/默认管理员口令，及时告警避免带默认凭据上线。"""
-    if settings.is_development:
+    """非开发环境下检测弱默认密钥/默认管理员口令，弱 JWT 密钥直接拦截启动避免带默认凭据上线。"""
+    cfg = get_settings()
+    if cfg.is_development:
         return
-    secret = settings.JWT_SECRET_KEY
+    secret = cfg.JWT_SECRET_KEY
     if len(secret) < 32 or any(marker in secret for marker in _INSECURE_SECRET_MARKERS):
-        logger.warning(
-            "[SECURITY] JWT_SECRET_KEY 仍为默认值或长度不足 32 位，请立即在 .env 中替换为高强度随机密钥！"
+        msg = (
+            "[SECURITY] 非开发环境禁止使用默认或长度不足 32 位的 JWT_SECRET_KEY，"
+            "请立即在 .env 中替换为高强度随机密钥！"
         )
-    if settings.DEFAULT_ADMIN_PASSWORD == "Admin123456":
+        logger.error(msg)
+        raise RuntimeError(msg)
+    if cfg.DEFAULT_ADMIN_PASSWORD == "Admin123456":
         logger.warning(
             "[SECURITY] DEFAULT_ADMIN_PASSWORD 仍为初始值，若管理员尚未修改密码请尽快登录后台修改！"
         )
-    if settings.ALLOW_DEV_FALLBACK_AUTH:
+    if cfg.ALLOW_DEV_FALLBACK_AUTH:
         logger.warning("[SECURITY] 非开发环境不建议开启 ALLOW_DEV_FALLBACK_AUTH，请设置为 false。")
 
 

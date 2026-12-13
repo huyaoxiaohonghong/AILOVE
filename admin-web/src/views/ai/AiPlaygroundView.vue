@@ -661,7 +661,7 @@ async function selectConversation(conv: AIConversationItem) {
     if (messages.value.length === 0) {
       messages.value = [{ ...WELCOME_MSG }]
     }
-    await scrollToBottom()
+    await scrollToBottom(true)
   } finally {
     loadingHistory.value = false
   }
@@ -727,10 +727,87 @@ async function handleDeleteConversation(conv: AIConversationItem) {
   }
 }
 
-async function scrollToBottom() {
+// 对已稳定渲染的历史气泡按 content 原文引用缓存 Markdown HTML，避免流式输出期间重解析全量历史消息
+const markdownHtmlCache = new WeakMap<ChatBubble, { raw: string; html: string }>()
+let activeStreamFlush: (() => void) | null = null
+
+function getRenderedMarkdown(msg: ChatBubble): string {
+  const raw = msg.content || ''
+  if (!raw) return ''
+  const hit = markdownHtmlCache.get(msg)
+  if (hit && hit.raw === raw) {
+    return hit.html
+  }
+  const html = renderMarkdown(raw)
+  markdownHtmlCache.set(msg, { raw, html })
+  return html
+}
+
+function createStreamFlusher(
+  target: ChatBubble,
+  onScrolled: () => void,
+): {
+  pushReasoning: (chunk: string) => void
+  pushDelta: (chunk: string) => void
+  flush: () => void
+  dispose: () => void
+} {
+  let pendingReasoning = ''
+  let pendingDelta = ''
+  let timer: number | null = null
+
+  const flush = () => {
+    if (timer !== null) {
+      window.clearTimeout(timer)
+      timer = null
+    }
+    let changed = false
+    if (pendingReasoning) {
+      target.reasoning = (target.reasoning || '') + pendingReasoning
+      pendingReasoning = ''
+      changed = true
+    }
+    if (pendingDelta) {
+      target.content += pendingDelta
+      pendingDelta = ''
+      changed = true
+    }
+    if (changed) {
+      onScrolled()
+    }
+  }
+
+  const schedule = () => {
+    if (timer !== null) return
+    timer = window.setTimeout(flush, 40)
+  }
+
+  activeStreamFlush = flush
+  return {
+    pushReasoning: (chunk: string) => {
+      pendingReasoning += chunk
+      schedule()
+    },
+    pushDelta: (chunk: string) => {
+      pendingDelta += chunk
+      schedule()
+    },
+    flush,
+    dispose: () => {
+      flush()
+      if (activeStreamFlush === flush) {
+        activeStreamFlush = null
+      }
+    },
+  }
+}
+
+async function scrollToBottom(force = false) {
   await nextTick()
-  if (listRef.value) {
-    listRef.value.scrollTop = listRef.value.scrollHeight
+  const el = listRef.value
+  if (!el) return
+  if (force || el.scrollHeight - el.scrollTop - el.clientHeight <= 140) {
+    el.scrollTop = el.scrollHeight
   }
 }
 
@@ -753,8 +830,11 @@ async function sendPromptText(text: string, appendUserBubble = true) {
       : 'AILOVE Assistant',
   }
   messages.value.push(assistantMsg)
-  await scrollToBottom()
+  await scrollToBottom(true)
 
+  const flusher = createStreamFlusher(assistantMsg, () => {
+    void scrollToBottom(false)
+  })
   try {
     const clientTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai'
     const ephemeralHist = incognitoMode.value
@@ -799,18 +879,18 @@ async function sendPromptText(text: string, appendUserBubble = true) {
             assistantMsg.modelLabel = `${backupLabel} · 自动容灾接管`
           },
           onReasoning: (chunk) => {
-            assistantMsg.reasoning = (assistantMsg.reasoning || '') + chunk
-            void scrollToBottom()
+            flusher.pushReasoning(chunk)
           },
           onDelta: (chunk) => {
             if (!assistantMsg.emotionCare) mascotStore.setSpeaking(true)
-            assistantMsg.content += chunk
-            void scrollToBottom()
+            flusher.pushDelta(chunk)
           },
           onUsage: (total) => {
+            flusher.flush()
             assistantMsg.tokenUsage = total
           },
           onError: (errMsg) => {
+            flusher.flush()
             assistantMsg.isError = true
             assistantMsg.content = assistantMsg.content
               ? `${assistantMsg.content}\n\n⚠️ ${errMsg}`
@@ -819,6 +899,7 @@ async function sendPromptText(text: string, appendUserBubble = true) {
         },
         abortController.signal,
       )
+      flusher.flush()
     } else {
       const res = await sendAiChat(payload)
       sessionId.value = res.session_id
@@ -831,11 +912,12 @@ async function sendPromptText(text: string, appendUserBubble = true) {
       const pPrefix = res.persona_name ? `${res.persona_name} · ` : ''
       const fbSuffix = res.fallback_used ? ' · 自动容灾接管' : ''
       assistantMsg.modelLabel = `${pPrefix}${res.config_name || 'AI'} (${res.model})${res.is_mock ? ' · 演示' : ''}${fbSuffix}`
-      await scrollToBottom()
+      await scrollToBottom(true)
     }
     syncMascotOutcome(assistantMsg, '灵感分析好啦，快看看合适哪一句 ✨')
     void Promise.all([loadConversations(), loadQuota()])
   } catch (err) {
+    flusher.flush()
     if (err instanceof DOMException && err.name === 'AbortError') {
       assistantMsg.content = assistantMsg.content
         ? `${assistantMsg.content}\n\n（已停止生成）`
@@ -845,6 +927,7 @@ async function sendPromptText(text: string, appendUserBubble = true) {
       assistantMsg.content = `请求出错：${err instanceof Error ? err.message : '未知错误'}`
     }
   } finally {
+    flusher.dispose()
     abortController = null
     sending.value = false
     mascotStore.setSpeaking(false)
@@ -890,8 +973,11 @@ async function handleSubmitReplyHelper() {
     modelLabel: imgs.length > 0 ? '视觉识图军师 · 读图中...' : '高情商恋爱军师 · 拆解中...',
   }
   messages.value.push(userBubble, assistantMsg)
-  await scrollToBottom()
+  await scrollToBottom(true)
 
+  const flusher = createStreamFlusher(assistantMsg, () => {
+    void scrollToBottom(false)
+  })
   try {
     const clientTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai'
     const payload = {
@@ -935,18 +1021,18 @@ async function handleSubmitReplyHelper() {
             assistantMsg.modelLabel = `${backupLabel} · 自动容灾接管`
           },
           onReasoning: (chunk) => {
-            assistantMsg.reasoning = (assistantMsg.reasoning || '') + chunk
-            void scrollToBottom()
+            flusher.pushReasoning(chunk)
           },
           onDelta: (chunk) => {
             if (!assistantMsg.emotionCare) mascotStore.setSpeaking(true)
-            assistantMsg.content += chunk
-            void scrollToBottom()
+            flusher.pushDelta(chunk)
           },
           onUsage: (total) => {
+            flusher.flush()
             assistantMsg.tokenUsage = total
           },
           onError: (errMsg) => {
+            flusher.flush()
             assistantMsg.isError = true
             assistantMsg.content = assistantMsg.content
               ? `${assistantMsg.content}\n\n⚠️ ${errMsg}`
@@ -955,6 +1041,7 @@ async function handleSubmitReplyHelper() {
         },
         abortController.signal,
       )
+      flusher.flush()
     } else {
       const res = await sendReplyHelper(payload)
       sessionId.value = res.session_id
@@ -970,7 +1057,7 @@ async function handleSubmitReplyHelper() {
       const pPrefix = res.persona_name ? `${res.persona_name} · ` : ''
       const fbSuffix = res.fallback_used ? ' · 自动容灾接管' : ''
       assistantMsg.modelLabel = `${pPrefix}${res.config_name || 'AI'} (${res.model})${res.is_mock ? ' · 演示' : ''}${fbSuffix}`
-      await scrollToBottom()
+      await scrollToBottom(true)
     }
     replyForm.partner_message = ''
     replyForm.context = ''
@@ -979,6 +1066,7 @@ async function handleSubmitReplyHelper() {
     syncMascotOutcome(assistantMsg, '高情商回复备选好啦，挑一条最合心意的 ✨')
     void Promise.all([loadConversations(), loadQuota()])
   } catch (err) {
+    flusher.flush()
     if (err instanceof DOMException && err.name === 'AbortError') {
       assistantMsg.content = assistantMsg.content
         ? `${assistantMsg.content}\n\n（已停止生成）`
@@ -988,6 +1076,7 @@ async function handleSubmitReplyHelper() {
       assistantMsg.content = `请求出错：${err instanceof Error ? err.message : '未知错误'}`
     }
   } finally {
+    flusher.dispose()
     abortController = null
     sending.value = false
     mascotStore.setSpeaking(false)
@@ -1023,8 +1112,11 @@ async function handleSubmitSoftenDraft() {
     modelLabel: '吵架降温调解员 · 降温改写中...',
   }
   messages.value.push(userBubble, assistantMsg)
-  await scrollToBottom()
+  await scrollToBottom(true)
 
+  const flusher = createStreamFlusher(assistantMsg, () => {
+    void scrollToBottom(false)
+  })
   try {
     const clientTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai'
     const payload = {
@@ -1060,18 +1152,18 @@ async function handleSubmitSoftenDraft() {
             assistantMsg.modelLabel = `${backupLabel} · 自动容灾接管`
           },
           onReasoning: (chunk) => {
-            assistantMsg.reasoning = (assistantMsg.reasoning || '') + chunk
-            void scrollToBottom()
+            flusher.pushReasoning(chunk)
           },
           onDelta: (chunk) => {
             if (!assistantMsg.emotionCare) mascotStore.setSpeaking(true)
-            assistantMsg.content += chunk
-            void scrollToBottom()
+            flusher.pushDelta(chunk)
           },
           onUsage: (total) => {
+            flusher.flush()
             assistantMsg.tokenUsage = total
           },
           onError: (errMsg) => {
+            flusher.flush()
             assistantMsg.isError = true
             assistantMsg.content = assistantMsg.content
               ? `${assistantMsg.content}\n\n⚠️ ${errMsg}`
@@ -1080,6 +1172,7 @@ async function handleSubmitSoftenDraft() {
         },
         abortController.signal,
       )
+      flusher.flush()
     } else {
       const res = await sendSoftenDraft(payload)
       sessionId.value = res.session_id
@@ -1093,13 +1186,14 @@ async function handleSubmitSoftenDraft() {
       const pPrefix = res.persona_name ? `${res.persona_name} · ` : ''
       const fbSuffix = res.fallback_used ? ' · 自动容灾接管' : ''
       assistantMsg.modelLabel = `${pPrefix}${res.config_name || 'AI'} (${res.model})${res.is_mock ? ' · 演示' : ''}${fbSuffix}`
-      await scrollToBottom()
+      await scrollToBottom(true)
     }
     softenForm.draft_message = ''
     softenForm.context = ''
     syncMascotOutcome(assistantMsg, '先深呼吸，改好温和表达啦 💙')
     void Promise.all([loadConversations(), loadQuota()])
   } catch (err) {
+    flusher.flush()
     if (err instanceof DOMException && err.name === 'AbortError') {
       assistantMsg.content = assistantMsg.content
         ? `${assistantMsg.content}\n\n（已停止生成）`
@@ -1109,6 +1203,7 @@ async function handleSubmitSoftenDraft() {
       assistantMsg.content = `请求出错：${err instanceof Error ? err.message : '未知错误'}`
     }
   } finally {
+    flusher.dispose()
     abortController = null
     sending.value = false
     mascotStore.setSpeaking(false)
@@ -1238,6 +1333,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  activeStreamFlush?.()
   abortController?.abort()
 })
 </script>
@@ -1467,7 +1563,7 @@ onBeforeUnmount(() => {
               <div
                 v-else
                 class="markdown-body"
-                v-html="renderMarkdown(msg.content)"
+                v-html="getRenderedMarkdown(msg)"
               />
 
               <!-- 情绪关怀护栏暖心提示卡 -->

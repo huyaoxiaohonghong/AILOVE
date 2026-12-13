@@ -256,8 +256,8 @@ class SessionService:
             if using_redis:
                 try:
                     await get_redis().srem(self._user_set_key(user_id), *stale)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("Redis stale session prune skipped: %s", exc)
             else:
                 for s_jti in stale:
                     _mem_user_sessions.get(user_id, set()).discard(s_jti)

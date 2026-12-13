@@ -6,6 +6,7 @@ import json
 import posixpath
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import Any
@@ -158,6 +159,27 @@ def parse_skill_md_frontmatter(md_text: str) -> tuple[dict[str, Any], str]:
     return loaded, body.strip()
 
 
+def _read_zip_entry_bounded(
+    zf: zipfile.ZipFile,
+    member_name: str,
+    max_bytes: int,
+    err_msg: str,
+) -> bytes:
+    """流式读取 ZIP 条目并按真实解压字节数硬截断，防御篡改 file_size 头的 ZIP 炸弹。"""
+    chunks: list[bytes] = []
+    total = 0
+    with zf.open(member_name, "r") as stream:
+        while True:
+            chunk = stream.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise BusinessException(err_msg, code=40072)
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def decode_text_bytes(raw_bytes: bytes) -> str:
     for enc in ("utf-8-sig", "utf-8", "gb18030", "gbk", "latin-1"):
         try:
@@ -199,7 +221,12 @@ def extract_text_from_file(filename: str, raw_bytes: bytes) -> tuple[str, str]:
     if ext == ".docx":
         try:
             with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
-                xml_bytes = zf.read("word/document.xml")
+                xml_bytes = _read_zip_entry_bounded(
+                    zf,
+                    "word/document.xml",
+                    15 * 1024 * 1024,
+                    f"DOCX「{filename}」解压正文超出 15 MB 安全上限",
+                )
             root = ElementTree.fromstring(xml_bytes)
             paragraphs: list[str] = []
             for p_node in root.iter():
@@ -256,19 +283,33 @@ def parse_bundle_zip(zip_bytes: bytes) -> dict[str, Any]:
 
     entries: list[tuple[str, bytes]] = []
     total_uncompressed = 0
-    with zf:
-        for info in zf.infolist():
-            if info.is_dir():
-                continue
-            rel = sanitize_rel_path(info.filename)
-            if should_skip_bundle_path(rel):
-                continue
-            total_uncompressed += int(info.file_size or 0)
-            if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
-                raise BusinessException("压缩包解压总大小超出 30 MB 限制", code=40072)
-            if len(entries) >= MAX_BUNDLE_FILES:
-                raise BusinessException(f"单次导入文件数不能超过 {MAX_BUNDLE_FILES} 个", code=40072)
-            entries.append((rel, zf.read(info.filename)))
+    try:
+        with zf:
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                rel = sanitize_rel_path(info.filename)
+                if should_skip_bundle_path(rel):
+                    continue
+                if len(entries) >= MAX_BUNDLE_FILES:
+                    raise BusinessException(
+                        f"单次导入文件数不能超过 {MAX_BUNDLE_FILES} 个", code=40072
+                    )
+                remain = MAX_UNCOMPRESSED_BYTES - total_uncompressed
+                if remain < 0 or int(info.file_size or 0) > remain:
+                    raise BusinessException("压缩包解压总大小超出 30 MB 限制", code=40072)
+                member_bytes = _read_zip_entry_bounded(
+                    zf,
+                    info.filename,
+                    remain,
+                    "压缩包解压总大小超出 30 MB 限制",
+                )
+                total_uncompressed += len(member_bytes)
+                entries.append((rel, member_bytes))
+    except BusinessException:
+        raise
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError) as exc:
+        raise BusinessException("压缩包已损坏或包含无效压缩数据", code=40073) from exc
 
     return classify_bundle_files(entries)
 

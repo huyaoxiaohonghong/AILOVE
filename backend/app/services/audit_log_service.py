@@ -33,16 +33,36 @@ _SENSITIVE_KEYS = frozenset(
     }
 )
 
+_PRIVATE_CONTENT_KEYS = frozenset(
+    {
+        "message",
+        "partner_message",
+        "draft_message",
+        "context",
+        "my_intent",
+        "images",
+        "ephemeral_history",
+        "background_notes",
+        "communication_taboos",
+        "relationship_goal",
+        "note",
+        "content",
+        "system_prompt",
+    }
+)
+
 # MySQL 不可用时的内存审计日志降级列表
 _mem_audit_logs: list[dict[str, Any]] = []
 _mem_audit_seq = 0
 
 
 def sanitize_payload(data: Any, *, _depth: int = 0) -> Any:
-    """递归脱敏请求摘要，确保明文密码/API Key/Token 绝不落入审计日志。"""
+    """递归脱敏请求摘要，确保明文密码/API Key/Token 及用户私密倾诉原文绝不落入审计日志。"""
     if _depth > 4:
         return "..."
     if isinstance(data, dict):
+        if _depth == 0 and data.get("incognito") is True:
+            return {"incognito": True, "summary": "***INCOGNITO_REDACTED***"}
         cleaned: dict[str, Any] = {}
         for idx, (k, v) in enumerate(data.items()):
             if idx >= 30:
@@ -57,6 +77,11 @@ def sanitize_payload(data: Any, *, _depth: int = 0) -> Any:
                 or "api_key" in low
             ):
                 cleaned[key_str] = "***REDACTED***" if v else ""
+            elif low in _PRIVATE_CONTENT_KEYS:
+                if isinstance(v, list):
+                    cleaned[key_str] = f"***PRIVATE_LIST({len(v)})***"
+                else:
+                    cleaned[key_str] = "***PRIVATE***" if v else ""
             else:
                 cleaned[key_str] = sanitize_payload(v, _depth=_depth + 1)
         return cleaned

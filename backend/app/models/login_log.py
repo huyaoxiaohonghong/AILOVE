@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, String
+from sqlalchemy import BigInteger, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
@@ -10,6 +10,9 @@ class LoginLog(Base, TimestampMixin):
     """用户登录安全审计日志表。"""
 
     __tablename__ = "login_logs"
+    __table_args__ = (
+        Index("ix_login_logs_created_status", "created_at", "status"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     user_id: Mapped[int | None] = mapped_column(BigInteger, index=True, nullable=True, comment="用户ID")

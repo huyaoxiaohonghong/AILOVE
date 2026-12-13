@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Request
 
 from app.api.deps import get_current_admin
 from app.core.network import extract_client_ip
+from app.core.rate_limit import rate_limit
 from app.schemas.auth import AdminLoginRequest
 from app.schemas.common import ok
 from app.services.auth_service import get_fresh_user_profile, login_account
@@ -14,7 +15,11 @@ from app.services.session_service import session_service
 router = APIRouter(prefix="/auth", tags=["管理端-认证"])
 
 
-@router.post("/login", summary="管理员登录（需滑动验证）")
+@router.post(
+    "/login",
+    summary="管理员登录（需滑动验证）",
+    dependencies=[Depends(rate_limit("admin_login", limit=15, window_seconds=60))],
+)
 async def admin_login(req: AdminLoginRequest, request: Request):
     ip = extract_client_ip(request, default="")
     ua = request.headers.get("user-agent", "")
