@@ -75,10 +75,19 @@
 }
 
 .invite-title {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
   font-size: 28rpx;
   font-weight: 700;
   color: #a20f39;
   margin-bottom: 14rpx;
+}
+
+.inline-title-icon {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
 }
 
 .invite-row {
@@ -136,9 +145,20 @@
   min-width: 0;
 }
 
-.menu-emoji {
-  font-size: 38rpx;
+.menu-icon-box {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
+  background: #fff4f6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.menu-icon-img {
+  width: 40rpx;
+  height: 40rpx;
 }
 
 .menu-title {
@@ -169,10 +189,20 @@
 .brand-footer {
   margin-top: 44rpx;
   padding: 16rpx 0;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
   font-size: 22rpx;
   color: #b7a9bc;
   letter-spacing: 1rpx;
+}
+
+.footer-emblem {
+  width: 28rpx;
+  height: 28rpx;
+  border-radius: 7rpx;
+  flex-shrink: 0;
 }
 
 /* 隐藏的开发者弹窗 */

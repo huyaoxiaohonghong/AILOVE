@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from '@/plugins/element-plus'
-import { ChatDotRound, MagicStick, Postcard } from '@element-plus/icons-vue'
+import { ChatDotRound, MagicStick, Postcard } from '@/components/icons/nbIcons'
 import {
   clearMyLoveProfile,
   createFavoriteReply,

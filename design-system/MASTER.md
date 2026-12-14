@@ -60,9 +60,10 @@
 - **编辑衬线标题（Editorial Display）**：`Georgia, 'Songti SC', 'STSong', serif`（纯系统原生字体栈，零阻塞外链字体，页面主标题使用 `-0.02em` 负字距）。
 - **界面与正文（UI & Body）**：`system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif`。
 - **数据 / 评分 / IP / 代码字体**：`ui-monospace, Menlo, Consolas, monospace` + `font-variant-numeric: tabular-nums`。
-- **定制图标资产（Nano Banana 3 Phase 1 / Phase 2）**：
-  - Phase 1 已落地：`admin-web/src/assets/nb-icons/`（12 枚高频操作图标：`refresh`, `plus`, `lock`, `message`, `search`, `edit-pen`, `delete`, `download`, `upload`, `files`, `folder-opened`, `reading`）及双色字标 `wordmark-dark/light.png`。
-  - Phase 2 待配额恢复补充：剩余 18 枚菜单/控制图标、品牌徽章/Favicon 及微信小程序 TabBar/功能图标（见 `admin-web/src/plugins/element-plus.ts` 标注）。
+- **定制图标资产（Nano Banana 3 Phase 1 + Phase 2 全量收官）**：
+  - Web 管理端（`admin-web/src/assets/nb-icons/`）：全部 30 枚核心菜单、状态指标、滑块/抽屉控制与高频操作图标（Zero `@element-plus/icons-vue` 源码直接引用）。
+  - 品牌字标与徽章（`admin-web/src/assets/nb-brand/` 与 `admin-web/public/favicon.png`）：浅/深双色艺术字标 `wordmark-dark/light.png`、丝绒玫瑰珐琅品牌徽章 `brand-emblem.png` 与静态 PNG Favicon。
+  - 微信小程序（`miniprogram/assets/icons/`）：6 枚自定义 TabBar 图标（`home/chat/profile` 与 `-active`，单张均 `< 7KB`）、8 枚首页与个人中心插画功能图标（`feature-*.png`）及品牌徽章 `brand-emblem.png`。
 
 | 级别 | 字号 | 字重 | 行高 | 字距 | 场景 |
 | --- | --- | --- | --- | --- | --- |

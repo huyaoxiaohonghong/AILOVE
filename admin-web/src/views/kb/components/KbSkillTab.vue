@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { MagicStick } from '@element-plus/icons-vue'
-import { Reading } from '@/components/icons/nbIcons'
+import { MagicStick, Reading } from '@/components/icons/nbIcons'
 import type { KBDetailResult, KBTestCitationItem, KBVisibility } from '@/api/kb'
 
 const testQueryText = defineModel<string>('testQueryText', { required: true })

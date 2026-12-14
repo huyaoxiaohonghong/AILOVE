@@ -9,8 +9,9 @@
   margin-bottom: 20rpx;
 }
 
-.notice-icon {
-  font-size: 24rpx;
+.notice-icon-img {
+  width: 30rpx;
+  height: 30rpx;
   flex-shrink: 0;
 }
 
@@ -40,12 +41,22 @@
 }
 
 .hero-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
   font-size: 21rpx;
   font-weight: 600;
-  padding: 6rpx 18rpx;
+  padding: 6rpx 18rpx 6rpx 10rpx;
   border-radius: 999rpx;
   background: #ffe6ec;
   color: #a20f39;
+}
+
+.hero-brand-emblem {
+  width: 28rpx;
+  height: 28rpx;
+  border-radius: 7rpx;
+  flex-shrink: 0;
 }
 
 .hero-quota-pill {
@@ -87,6 +98,27 @@
   font-size: 26rpx;
   font-weight: 600;
   padding: 0 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+}
+
+.hero-btn-icon-badge {
+  width: 38rpx;
+  height: 38rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 245, 247, 0.94);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hero-btn-icon {
+  width: 28rpx;
+  height: 28rpx;
+  flex-shrink: 0;
 }
 
 .hero-btn-solid {
@@ -132,10 +164,19 @@
 }
 
 .invite-lock-title {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
   font-size: 29rpx;
   font-weight: 700;
   color: #a20f39;
   margin-bottom: 6rpx;
+}
+
+.inline-title-icon {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
 }
 
 .invite-lock-desc {
@@ -201,19 +242,23 @@
   margin-bottom: 16rpx;
 }
 
-.tool-emoji {
+.tool-icon-box {
   width: 68rpx;
   height: 68rpx;
   border-radius: 20rpx;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 34rpx;
   background: #ffe8ee;
 }
 
-.tool-ice .tool-emoji {
+.tool-icon-box-ice {
   background: #ddfaee;
+}
+
+.tool-icon-img {
+  width: 44rpx;
+  height: 44rpx;
 }
 
 .tool-badge {

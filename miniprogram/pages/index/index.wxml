@@ -1,14 +1,17 @@
 <view class="container">
   <!-- 顶部公告 -->
   <view wx:if="{{announcement}}" class="notice-banner">
-    <text class="notice-icon">📣</text>
+    <image class="notice-icon-img" src="/assets/icons/feature-notice.png" mode="aspectFit" />
     <text class="notice-text">{{announcement}}</text>
   </view>
 
   <!-- 轻盈欢迎 Hero 卡 -->
   <view class="hero-card">
     <view class="hero-top-row">
-      <view class="hero-brand-pill">AILOVE · 恋爱军师</view>
+      <view class="hero-brand-pill">
+        <image class="hero-brand-emblem" src="/assets/icons/brand-emblem.png" mode="aspectFit" />
+        <text>AILOVE · 恋爱军师</text>
+      </view>
       <view wx:if="{{quotaText}}" class="hero-quota-pill">{{quotaText}}</view>
     </view>
 
@@ -20,9 +23,15 @@
     </view>
 
     <view class="hero-actions">
-      <button class="hero-btn-solid" bindtap="goFreeChat">✨ 自由倾诉</button>
+      <button class="hero-btn-solid" bindtap="goFreeChat">
+        <view class="hero-btn-icon-badge">
+          <image class="hero-btn-icon" src="/assets/icons/feature-spark.png" mode="aspectFit" />
+        </view>
+        <text>自由倾诉</text>
+      </button>
       <button class="hero-btn-outline" bindtap="goLoveProfile">
-        💞 {{loveProfile && loveProfile.is_configured ? (loveProfile.relationship_stage_label || '档案已开') : '情感档案'}}
+        <image class="hero-btn-icon" src="/assets/icons/feature-love-profile.png" mode="aspectFit" />
+        <text>{{loveProfile && loveProfile.is_configured ? (loveProfile.relationship_stage_label || '档案已开') : '情感档案'}}</text>
       </button>
     </view>
   </view>
@@ -35,7 +44,10 @@
 
   <!-- 小圈子邀请码未激活提示卡 -->
   <view wx:if="{{inviteLocked}}" class="card invite-lock-card">
-    <view class="invite-lock-title">🔐 内测邀请码激活</view>
+    <view class="invite-lock-title">
+      <image class="inline-title-icon" src="/assets/icons/feature-privacy.png" mode="aspectFit" />
+      <text>内测邀请码激活</text>
+    </view>
     <view class="invite-lock-desc">
       请输入内测邀请码（如 LOVE-XXXXXX）解锁全部情感导师与工具。
     </view>
@@ -61,7 +73,9 @@
   <view class="tool-grid">
     <view class="tool-card tool-rose" bindtap="goReplyHelper">
       <view class="tool-head">
-        <text class="tool-emoji">💬</text>
+        <view class="tool-icon-box">
+          <image class="tool-icon-img" src="/assets/icons/feature-reply.png" mode="aspectFit" />
+        </view>
         <text class="tool-badge">支持识图</text>
       </view>
       <view class="tool-title">帮我回消息</view>
@@ -69,7 +83,9 @@
     </view>
     <view class="tool-card tool-ice" bindtap="goSoftenDraft">
       <view class="tool-head">
-        <text class="tool-emoji">🧊</text>
+        <view class="tool-icon-box tool-icon-box-ice">
+          <image class="tool-icon-img" src="/assets/icons/feature-soften.png" mode="aspectFit" />
+        </view>
         <text class="tool-badge tool-badge-ice">先降温</text>
       </view>
       <view class="tool-title">先别发 · 柔化器</view>

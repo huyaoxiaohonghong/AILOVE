@@ -37,27 +37,6 @@ import { ElTable, ElTableColumn } from 'element-plus/es/components/table/index'
 import { ElTabPane, ElTabs } from 'element-plus/es/components/tabs/index'
 import { ElTag } from 'element-plus/es/components/tag/index'
 import { ElTooltip } from 'element-plus/es/components/tooltip/index'
-// Phase 2 pending Nano Banana 3 quota reset
-import {
-  ArrowDown,
-  ChatDotRound,
-  Check,
-  Close,
-  Collection,
-  Cpu,
-  Document,
-  Expand,
-  Fold,
-  Key,
-  MagicStick,
-  Monitor,
-  Odometer,
-  Postcard,
-  Right,
-  Setting,
-  User,
-  UserFilled,
-} from '@element-plus/icons-vue'
 import { NB_ICONS } from '@/components/icons/nbIcons'
 
 // 仅按需加载实际使用到的 Element Plus 基础与组件样式（避免全量引入未用组件与 CSS）
@@ -153,28 +132,6 @@ const COMPONENTS: Component[] = [
   ElTooltip,
 ]
 
-// Phase 2 pending Nano Banana 3 quota reset
-const ICONS: Record<string, Component> = {
-  ArrowDown,
-  ChatDotRound,
-  Check,
-  Close,
-  Collection,
-  Cpu,
-  Document,
-  Expand,
-  Fold,
-  Key,
-  MagicStick,
-  Monitor,
-  Odometer,
-  Postcard,
-  Right,
-  Setting,
-  User,
-  UserFilled,
-}
-
 export function setupElementPlus(app: App): void {
   for (const comp of COMPONENTS) {
     if (comp.name) {
@@ -182,10 +139,6 @@ export function setupElementPlus(app: App): void {
     }
   }
   app.use(ElLoading)
-  for (const [name, icon] of Object.entries(ICONS)) {
-    app.component(name, icon)
-  }
-  // Register Nano Banana 3 icons last so bespoke assets take precedence
   for (const [name, icon] of Object.entries(NB_ICONS)) {
     app.component(name, icon)
   }

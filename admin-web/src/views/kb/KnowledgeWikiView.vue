@@ -2,11 +2,12 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from '@/plugins/element-plus'
-// Phase 2 pending Nano Banana 3 quota reset
-import { ChatDotRound, Collection, MagicStick } from '@element-plus/icons-vue'
 import {
+  ChatDotRound,
+  Collection,
   Delete,
   Download,
+  MagicStick,
   Plus,
   Refresh,
   Search,

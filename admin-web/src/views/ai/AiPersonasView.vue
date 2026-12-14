@@ -2,9 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from '@/plugins/element-plus'
-// Phase 2 pending Nano Banana 3 quota reset
-import { ChatDotRound } from '@element-plus/icons-vue'
-import { Delete, EditPen, Plus, Refresh, Search } from '@/components/icons/nbIcons'
+import { ChatDotRound, Delete, EditPen, Plus, Refresh, Search } from '@/components/icons/nbIcons'
 import {
   createAdminPersona,
   deleteAdminPersona,

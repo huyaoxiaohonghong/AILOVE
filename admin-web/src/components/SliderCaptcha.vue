@@ -410,6 +410,12 @@ defineExpose({
   color: #ffffff;
 }
 
+.track-thumb:active :deep(.nb-icon-img),
+.is-success .track-thumb :deep(.nb-icon-img),
+.is-error .track-thumb :deep(.nb-icon-img) {
+  filter: brightness(0) invert(1);
+}
+
 @keyframes shake {
   0%,
   100% {
