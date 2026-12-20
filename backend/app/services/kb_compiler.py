@@ -426,6 +426,15 @@ async def lint_wiki(kb_id: int, *, owner_scope: str, role: str) -> dict[str, Any
     for p in pages:
         title_or_slug_map[str(p["title"]).strip().lower()] = int(p["id"])
         title_or_slug_map[str(p["slug"]).strip().lower()] = int(p["id"])
+        stem = posixpath.splitext(posixpath.basename(str(p.get("page_path") or "")))[0].strip().lower()
+        if stem:
+            title_or_slug_map[stem] = int(p["id"])
+
+    raw_source_stems = {
+        posixpath.splitext(str(s.get("filename") or ""))[0].strip().lower()
+        for s in sources
+        if s.get("filename")
+    }
 
     dangling_links: list[dict[str, str]] = []
     short_pages: list[str] = []
@@ -434,11 +443,13 @@ async def lint_wiki(kb_id: int, *, owner_scope: str, role: str) -> dict[str, Any
     for p in pages:
         links = p.get("links") or extract_wikilinks(p.get("content_md") or "")
         for target in links:
-            tid = title_or_slug_map.get(target.strip().lower())
-            if tid is None:
+            norm_target = target.strip().lower()
+            tid = title_or_slug_map.get(norm_target)
+            if tid is not None:
+                if tid != int(p["id"]):
+                    inbound_count[tid] = inbound_count.get(tid, 0) + 1
+            elif norm_target not in raw_source_stems:
                 dangling_links.append({"from": p["title"], "missing_target": target})
-            elif tid != int(p["id"]):
-                inbound_count[tid] = inbound_count.get(tid, 0) + 1
 
         if p["page_type"] != "overview" and len((p.get("content_md") or "").strip()) < 60:
             short_pages.append(p["title"])

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.exceptions import BusinessException
+from app.services.kb_builtin_seed import ensure_builtin_skills
 from app.services.kb_bundle import export_skill_zip, import_skill_bundle
 from app.services.kb_compiler import (
     _refresh_kb_index_and_overview,
@@ -59,6 +60,7 @@ __all__ = [
     "delete_kb",
     "delete_source",
     "delete_wiki_page",
+    "ensure_builtin_skills",
     "export_skill_zip",
     "file_insight_to_wiki",
     "get_kb_detail",

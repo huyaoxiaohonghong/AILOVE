@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import posixpath
 import re
 from typing import Any
 
@@ -117,8 +118,11 @@ def _retrieve_wiki_evidence(
     scored: list[tuple[float, dict[str, Any]]] = []
     page_by_key: dict[str, dict[str, Any]] = {}
     for p in pages:
+        stem = posixpath.splitext(posixpath.basename(str(p.get("page_path") or "")))[0].strip().lower()
         page_by_key[str(p["title"]).strip().lower()] = p
         page_by_key[str(p["slug"]).strip().lower()] = p
+        if stem:
+            page_by_key[stem] = p
 
         score = 0.0
         title_l = str(p.get("title") or "").lower()
@@ -128,9 +132,13 @@ def _retrieve_wiki_evidence(
 
         if title_l and title_l in q_lower:
             score += 12.0
+        if stem and stem != title_l and stem in q_lower:
+            score += 10.0
         for tok in q_tokens:
             if tok in title_l:
                 score += 4.0
+            if stem and stem != title_l and tok in stem:
+                score += 3.5
             if tok in slug_l:
                 score += 3.0
             if tok in summary_l:

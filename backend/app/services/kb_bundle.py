@@ -172,8 +172,12 @@ async def import_skill_bundle(
     for wf in wiki_files:
         wpath = str(wf["page_path"])
         wtext = str(wf["text"])
+        w_fm, w_body = parse_skill_md_frontmatter(wtext)
+        fm_type = str(w_fm.get("type") or "").strip().lower()
         lower_path = wpath.lower()
-        if "summaries/" in lower_path:
+        if fm_type in {"overview", "summary", "entity", "insight", "concept"}:
+            ptype = fm_type
+        elif "summaries/" in lower_path:
             ptype = "summary"
         elif "entities/" in lower_path:
             ptype = "entity"
@@ -184,7 +188,8 @@ async def import_skill_bundle(
         else:
             ptype = "concept"
 
-        heading_match = re.search(r"^#\s+(.+)$", wtext, re.MULTILINE)
+        body_for_parse = w_body or wtext
+        heading_match = re.search(r"^#\s+(.+)$", body_for_parse, re.MULTILINE)
         fallback_title = posixpath.splitext(wf["filename"])[0]
         wtitle = heading_match.group(1).strip()[:200] if heading_match else fallback_title
         wslug = slugify_text(posixpath.splitext(wf["filename"])[0], fallback="page")
@@ -194,7 +199,7 @@ async def import_skill_bundle(
             slug=wslug,
             title=wtitle,
             page_type=ptype,
-            summary=_extract_summary_line(wtext, 150),
+            summary=_extract_summary_line(body_for_parse, 150),
             content_md=wtext,
             source_ids=[],
         )

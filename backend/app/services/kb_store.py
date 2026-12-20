@@ -85,7 +85,17 @@ def _safe_json_loads(raw: str, default: Any) -> Any:
 
 
 def _extract_summary_line(text: str, max_len: int = 160) -> str:
-    flat = re.sub(r"\s+", " ", re.sub(r"[#>*`\[\]]", "", text or "")).strip()
+    cleaned = re.sub(
+        r"^\ufeff?---\s*\n.*?\n---\s*(?:\n|$)",
+        "",
+        text or "",
+        count=1,
+        flags=re.DOTALL,
+    ).strip()
+    m_h1 = re.match(r"^#\s+[^\n]*\n+(.+)$", cleaned, re.DOTALL)
+    if m_h1 and m_h1.group(1).strip():
+        cleaned = m_h1.group(1)
+    flat = re.sub(r"\s+", " ", re.sub(r"[#>*`\[\]]", "", cleaned)).strip()
     return flat[:max_len] + ("…" if len(flat) > max_len else "")
 
 
@@ -336,6 +346,24 @@ async def _repo_get_kb(kb_id: int) -> dict[str, Any] | None:
     except (SQLAlchemyError, OSError):
         item = _mem_kbs.get(int(kb_id))
         return dict(item) if item else None
+
+
+async def _repo_get_kb_by_slug(slug: str) -> dict[str, Any] | None:
+    clean_slug = (slug or "").strip()
+    if not clean_slug:
+        return None
+    try:
+        factory = get_session_factory()
+        async with factory() as session:
+            row = (
+                await session.execute(select(KBWikiBase).where(KBWikiBase.slug == clean_slug))
+            ).scalar_one_or_none()
+            return _kb_row_to_dict(row) if row else None
+    except (SQLAlchemyError, OSError):
+        for item in _mem_kbs.values():
+            if item.get("slug") == clean_slug:
+                return dict(item)
+        return None
 
 
 async def _repo_get_kbs_by_ids(kb_ids: list[int]) -> dict[int, dict[str, Any]]:

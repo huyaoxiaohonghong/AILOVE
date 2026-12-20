@@ -263,3 +263,126 @@ async def test_llm_wiki_build_publish_export_import_and_chat_invocation():
             headers=wx_headers,
         )
         assert bad_res.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_builtin_love_communication_wiki_skill_seed_lint_and_invocation():
+    from app.services.kb_wiki_service import ensure_builtin_skills
+
+    # 1. 首次调用幂等导入内置两性沟通知识库 + Skill，并验证 100 分图谱体检
+    first = await ensure_builtin_skills()
+    builtin_entry = next(item for item in first if item["slug"] == "love-communication-wiki")
+    assert builtin_entry["status"] == "seeded"
+    assert builtin_entry["lint_score"] == 100
+    assert builtin_entry["imported_wiki"] == 27
+    assert builtin_entry["imported_raw"] == 11
+    kb_id = int(builtin_entry["kb_id"])
+    skill_id = int(builtin_entry["skill_id"])
+
+    # 2. 二次调用严格幂等（不重复创建、不覆盖已有配置）
+    second = await ensure_builtin_skills()
+    second_entry = next(item for item in second if item["slug"] == "love-communication-wiki")
+    assert second_entry["status"] == "exists"
+    assert int(second_entry["kb_id"]) == kb_id
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        admin_headers = await _login_admin(client)
+
+        # 3. 验证公开可见性、Lint 全绿、零死链/孤儿页及干净的中文摘要
+        detail_res = await client.get(f"/api/v1/kb/bases/{kb_id}", headers=admin_headers)
+        assert detail_res.status_code == 200
+        detail = detail_res.json()["data"]
+        assert detail["kb"]["visibility"] == "public"
+        assert detail["kb"]["last_lint_score"] == 100
+        lint_rep = detail["kb"]["last_lint_report"]
+        assert lint_rep["dangling_links"] == []
+        assert lint_rep["orphan_pages"] == []
+        assert lint_rep["pending_sources"] == []
+        assert len(detail["pages"]) == 27
+        assert len(detail["sources"]) == 11
+        for page in detail["pages"]:
+            assert not page["summary"].startswith("---"), f"Frontmatter leaked in summary: {page}"
+
+        # 4. 管理员与小程序用户均可看到公开内置 Skill，普通用户禁止删除系统底座
+        admin_skills = await client.get("/api/v1/kb/skills", headers=admin_headers)
+        assert admin_skills.status_code == 200
+        assert any(s["slug"] == "love-communication-wiki" for s in admin_skills.json()["data"]["items"])
+
+        wx_res = await client.post(
+            "/api/v1/miniapp/auth/wx-login",
+            json={"code": "builtin_skill_reader_01", "nickname": "小伴侣"},
+        )
+        assert wx_res.status_code == 200
+        wx_headers = {"Authorization": f"Bearer {wx_res.json()['data']['access_token']}"}
+
+        wx_skills = await client.get("/api/v1/kb/skills", headers=wx_headers)
+        assert wx_skills.status_code == 200
+        assert any(s["slug"] == "love-communication-wiki" for s in wx_skills.json()["data"]["items"])
+
+        del_forbidden = await client.delete(f"/api/v1/kb/bases/{kb_id}", headers=wx_headers)
+        assert del_forbidden.status_code == 403
+
+        # 5. 测试检索排序 + 文件名 stem 1 跳 [[wikilinks]] 扩展
+        tq_waste = await client.post(
+            f"/api/v1/kb/skills/{skill_id}/test-query",
+            json={"query": "女生问我是不是喜欢她这是废测吗", "top_k": 4},
+            headers=admin_headers,
+        )
+        assert tq_waste.status_code == 200
+        waste_cites = tq_waste.json()["data"]["citations"]
+        assert any("废测" in c["title"] for c in waste_cites)
+        assert any(c["via"] == "wikilink" for c in waste_cites)
+
+        tq_asd = await client.post(
+            f"/api/v1/kb/skills/{skill_id}/test-query",
+            json={"query": "对方说太快了出现ASD怎么处理", "top_k": 4},
+            headers=admin_headers,
+        )
+        assert tq_asd.status_code == 200
+        asd_cites = tq_asd.json()["data"]["citations"]
+        asd_titles = [c["title"] for c in asd_cites]
+        assert "ASD" in asd_titles
+        assert "方法论与边界" in asd_titles
+
+        # 6. 验证对话接口自动触发与 /skill:love-communication-wiki 显式调用
+        auto_chat = await client.post(
+            "/api/v1/ai/chat",
+            json={
+                "message": "女生给我废测怎么用推拉和框架回应？",
+                "auto_match_skills": True,
+                "incognito": True,
+            },
+            headers=wx_headers,
+        )
+        assert auto_chat.status_code == 200
+        auto_data = auto_chat.json()["data"]
+        assert any(s["slug"] == "love-communication-wiki" for s in auto_data["invoked_skills"])
+
+        cmd_chat = await client.post(
+            "/api/v1/ai/chat",
+            json={
+                "message": "/skill:love-communication-wiki 相亲加微信后怎么聊",
+                "auto_match_skills": False,
+                "incognito": True,
+            },
+            headers=wx_headers,
+        )
+        assert cmd_chat.status_code == 200
+        cmd_data = cmd_chat.json()["data"]
+        assert any(s["slug"] == "love-communication-wiki" for s in cmd_data["invoked_skills"])
+        assert any(
+            "相亲" in c["title"]
+            for s in cmd_data["invoked_skills"]
+            if s["slug"] == "love-communication-wiki"
+            for c in s["citations"]
+        )
+
+        # 7. 验证标准导出 .zip 完整结构
+        exp_res = await client.get(f"/api/v1/kb/bases/{kb_id}/export-skill", headers=admin_headers)
+        assert exp_res.status_code == 200
+        assert exp_res.headers["content-type"] == "application/zip"
+        with zipfile.ZipFile(io.BytesIO(exp_res.content)) as zf:
+            names = set(zf.namelist())
+            assert {"SKILL.md", "SCHEMA.md", "index.md", "log.md", "manifest.json"} <= names
+            assert any(n.startswith("wiki/") for n in names)
+            assert any(n.startswith("raw/") for n in names)

@@ -1,0 +1,47 @@
+{
+  "format": "ailove-llm-wiki-skill/v1",
+  "built_at": "2026-12-20 22:05",
+  "kb": {
+    "slug": "love-communication-wiki",
+    "name": "两性沟通与亲密关系方法论",
+    "description": "基于 11 个系列两性沟通 LLM Wiki（14 项核心概念 + 7 大场景主题 + 方法论与伦理边界）提供有据可查的关系信号解读、聊商拆解与健康沟通建议",
+    "category": "relationship",
+    "visibility": "public"
+  },
+  "skill": {
+    "slug": "love-communication-wiki",
+    "name": "两性沟通与亲密关系方法论",
+    "version": "1.0.0",
+    "triggers": [
+      "废测",
+      "IOI",
+      "IOD",
+      "推拉",
+      "框架",
+      "服从性测试",
+      "窗口",
+      "展示面",
+      "预选",
+      "ASD",
+      "心锚",
+      "压迫性表白",
+      "假性成交",
+      "沉没成本",
+      "女性分类",
+      "搭讪",
+      "话题延伸",
+      "调情",
+      "关系升级",
+      "邀约",
+      "相亲",
+      "长期关系",
+      "分手",
+      "价值需求",
+      "可得性"
+    ]
+  },
+  "counts": {
+    "raw_sources": 11,
+    "wiki_pages": 26
+  }
+}
