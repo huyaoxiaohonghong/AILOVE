@@ -81,28 +81,6 @@ const renderedHtml = computed(() =>
         </div>
       </div>
 
-      <!-- 调用的知识库 Skill 与 Wiki 词条溯源 -->
-      <div
-        v-if="msg.role === 'assistant' && msg.invokedSkills?.length"
-        class="skill-citation-box"
-      >
-        <div v-for="sk in msg.invokedSkills" :key="sk.id" class="skill-cite-row">
-          <el-tag size="small" type="success" effect="plain">
-            🧩 已调用 Skill · {{ sk.name }} (/skill:{{ sk.slug }})
-          </el-tag>
-          <div v-if="sk.citations?.length" class="skill-cite-chips">
-            <span
-              v-for="c in sk.citations"
-              :key="`${c.page_path}-${c.title}`"
-              class="skill-cite-chip"
-              :title="c.excerpt"
-            >
-              📖 {{ c.title }} ({{ c.page_path }})
-            </span>
-          </div>
-        </div>
-      </div>
-
       <div v-if="msg.role === 'assistant' && msg.content" class="bubble-actions">
         <span v-if="msg.tokenUsage" class="bubble-token mono-num">
           Tokens · {{ msg.tokenUsage }}
@@ -457,37 +435,5 @@ const renderedHtml = computed(() =>
 .hotline-pill:hover {
   background: #fff1f3;
   border-color: #c83553;
-}
-
-.skill-citation-box {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--ailove-success-bg);
-  border: 1px solid var(--ailove-success-border);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.skill-cite-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.skill-cite-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.skill-cite-chip {
-  font-size: 11.5px;
-  color: var(--ailove-success);
-  background: #ffffff;
-  border: 1px solid var(--ailove-success-border);
-  border-radius: 999px;
-  padding: 3px 10px;
 }
 </style>

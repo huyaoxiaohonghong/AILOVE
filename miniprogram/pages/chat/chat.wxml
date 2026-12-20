@@ -65,26 +65,6 @@
             <text user-select="true">{{item.content || (item.reasoning ? '正在整理回复...' : '正在倾听与思考中...')}}</text>
           </view>
 
-          <!-- 知识库 Skill 引用溯源 -->
-          <view
-            wx:if="{{item.role === 'assistant' && item.invokedSkills && item.invokedSkills.length > 0}}"
-            class="skill-cites-box"
-          >
-            <view wx:for="{{item.invokedSkills}}" wx:for-item="sk" wx:key="id" class="skill-cite-item">
-              <text class="skill-cite-head">🧩 参考知识库 · {{sk.name}}</text>
-              <view wx:if="{{sk.citations && sk.citations.length > 0}}" class="skill-cite-tags">
-                <text
-                  wx:for="{{sk.citations}}"
-                  wx:for-item="c"
-                  wx:key="title"
-                  class="skill-cite-tag"
-                >
-                  📖 {{c.title}}
-                </text>
-              </view>
-            </view>
-          </view>
-
           <!-- 情绪关怀护栏暖心卡片 -->
           <view
             wx:if="{{item.role === 'assistant' && item.emotionCare}}"

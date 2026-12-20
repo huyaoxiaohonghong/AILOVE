@@ -377,7 +377,33 @@ async def test_builtin_love_communication_wiki_skill_seed_lint_and_invocation():
             for c in s["citations"]
         )
 
-        # 7. 验证标准导出 .zip 完整结构
+        # 7. 验证注入大模型的提示词块已彻底剥离训练语料痕迹与方括号出处指令
+        from app.services.kb_wiki_service import resolve_and_execute_skills
+
+        prompt_blocks, _ = await resolve_and_execute_skills(
+            "女生一直不回消息，我该怎么办",
+            owner_scope="wx:9999",
+            role="miniapp_user",
+            skill_ids=[skill_id],
+            auto_match_skills=True,
+        )
+        assert len(prompt_blocks) == 1
+        injected = prompt_blocks[0]
+        assert "无痕表达铁律" in injected
+        for forbidden_token in (
+            "全景综述：这套课程讲了什么",
+            "这套课程",
+            "标明出处",
+            "标注出处",
+            "wiki/",
+            "/skill:",
+            "[[",
+            "`N-13`",
+            "`N-05`",
+        ):
+            assert forbidden_token not in injected, f"Leaked {forbidden_token!r} in prompt: {injected}"
+
+        # 8. 验证标准导出 .zip 完整结构
         exp_res = await client.get(f"/api/v1/kb/bases/{kb_id}/export-skill", headers=admin_headers)
         assert exp_res.status_code == 200
         assert exp_res.headers["content-type"] == "application/zip"

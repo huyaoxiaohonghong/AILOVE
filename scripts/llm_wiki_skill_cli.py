@@ -125,7 +125,7 @@ def build_bundle_bytes(
             f"triggers: {trig_yaml}\n"
             f"---\n\n"
             f"# {name} · 知识库 Skill\n\n"
-            f"当用户提问涉及以下主题时，先检索 `index.md` 与对应 `wiki/` 词条，再用 `[词条标题]` 标明引用出处。\n\n"
+            f"当用户提问涉及相关主题时，将命中 `wiki/` 词条要点自然内化为专业建议直接作答，不在回复正文中输出 `[词条标题]` 或暴露知识库内部路径。\n\n"
             f"## 词条速览\n"
             + "\n".join(f"- [[{t}]]：{s}" for _, t, s, _ in wiki_pages[:20])
             + "\n"

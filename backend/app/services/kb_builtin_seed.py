@@ -8,7 +8,7 @@ from typing import Any
 from app.services.kb_bundle import import_skill_bundle
 from app.services.kb_compiler import lint_wiki
 from app.services.kb_file_parser import parse_skill_md_frontmatter
-from app.services.kb_store import _repo_get_kb_by_slug
+from app.services.kb_store import _repo_get_kb_by_slug, _repo_get_skill_by_kb, _repo_update_skill
 
 logger = logging.getLogger(__name__)
 
@@ -70,10 +70,24 @@ async def ensure_builtin_skills() -> list[dict[str, Any]]:
         try:
             existing = await _repo_get_kb_by_slug(target_slug)
             if existing is not None:
+                kb_id = int(existing["id"])
+                bundled_skill_md = (skill_dir / "SKILL.md").read_text(
+                    encoding="utf-8", errors="replace"
+                ).strip()
+                existing_skill = await _repo_get_skill_by_kb(kb_id)
+                if (
+                    existing_skill is not None
+                    and bundled_skill_md
+                    and (existing_skill.get("skill_md") or "").strip() != bundled_skill_md
+                ):
+                    await _repo_update_skill(
+                        int(existing_skill["id"]),
+                        {"skill_md": bundled_skill_md},
+                    )
                 results.append(
                     {
                         "slug": target_slug,
-                        "kb_id": int(existing["id"]),
+                        "kb_id": kb_id,
                         "status": "exists",
                     }
                 )

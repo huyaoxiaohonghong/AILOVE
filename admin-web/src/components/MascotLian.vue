@@ -1059,13 +1059,6 @@ onBeforeUnmount(() => {
                 </button>
               </div>
 
-              <!-- Invoked Knowledge Skill Citations -->
-              <div v-if="msg.invokedSkills?.length" class="cabin-skill-cites">
-                <span v-for="sk in msg.invokedSkills" :key="sk.id" class="skill-cite-tag">
-                  📚 {{ sk.name }}：{{ sk.citations.map((c) => c.title).slice(0, 3).join(' · ') || '已命中' }}
-                </span>
-              </div>
-
               <!-- Assistant Actions -->
               <div v-if="msg.role === 'assistant' && msg.content && !sending" class="msg-actions">
                 <button
@@ -1841,21 +1834,6 @@ onBeforeUnmount(() => {
 
 .tool-exec-btn :deep(.nb-icon-img) {
   filter: brightness(0) invert(1);
-}
-
-.cabin-skill-cites {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.skill-cite-tag {
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #166534;
 }
 
 .msg-actions {

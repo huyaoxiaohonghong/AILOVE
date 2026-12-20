@@ -104,6 +104,94 @@ def _score_skill_match(skill: dict[str, Any], query: str, index_md: str) -> floa
     return score
 
 
+_META_NAV_STEMS = frozenset({"00-全景综述", "01-课程体系", "overview", "概念", "主题"})
+
+
+def _sanitize_wiki_snippet_for_llm(title: str, content_md: str) -> str:
+    """剥离词条中的 YAML 头、课程讲稿出处编号、目录说明与 [[双括号]]，防止大模型照搬训练痕迹。"""
+    text = re.sub(
+        r"^\ufeff?---\s*\n.*?\n---\s*(?:\n|$)",
+        "",
+        content_md or "",
+        count=1,
+        flags=re.DOTALL,
+    ).strip()
+    # 移除首行 H1（如 "# 全景综述：这套课程讲了什么"）
+    text = re.sub(r"^#\s+[^\n]*\n*", "", text, count=1).strip()
+    # 移除课程背景介绍小节（如 "## 一、材料是什么 ... ---"）
+    text = re.sub(
+        r"(?:^|\n)##\s*一、材料是什么[\s\S]*?(?=\n##\s|\Z)",
+        "\n",
+        text,
+    )
+    # 截断尾部出处/相关词条/文档地图/生成说明等内部编排区块
+    text = re.sub(
+        r"\n##\s*(?:[五六七八九十]+、)?(?:出处|相关|文档地图|关联知识词条|知识图谱关联|附[：:][^\n]*)\s*\n[\s\S]*$",
+        "",
+        text,
+    )
+    # 展开 [[target|label]] -> label，[[target]] -> target
+    def _unwrap_wl(match: re.Match[str]) -> str:
+        inner = match.group(1).replace(r"\|", "|")
+        if "|" in inner:
+            return inner.split("|", 1)[1].strip()
+        return inner.split("#", 1)[0].strip()
+
+    text = re.sub(r"\[\[([^\]\n]+)\]\]", _unwrap_wl, text)
+    # 移除 "来源：`N-01`、`N-11`..." 整行出处标注
+    text = re.sub(r"(?m)^\s*来源[：:][^\n]*`[A-Z0-9-]+`[^\n]*\n?", "", text)
+    # 移除括号内的课程编号引用，如（`N-14`、`G-05`）或 (`G-16`)
+    text = re.sub(r"[（(]\s*`[A-Z0-9-]+`[^）)\n]{0,40}[）)]", "", text)
+    # 移除独立的讲稿长文件名或短课程序号反引号引用，如 `N-17-...`、`N-13` 里、，`N-05`
+    text = re.sub(r"`(?:[A-Z]{1,3}-\d{2}[A-Z]?|\d{2})-[^`\n]{2,60}`", "", text)
+    text = re.sub(r"[，,、]\s*`(?:[A-Z]{1,3}-\d{2}[A-Z]?|\d{2})`", "", text)
+    text = re.sub(r"`(?:[A-Z]{1,3}-\d{2}[A-Z]?|\d{2})`\s*(?:的|里|中)?", "", text)
+    # 弱化课堂录制/讲师口吻字眼，避免被模型复述
+    for src_term, dst_term in (
+        ("这套课程讲了什么", "核心沟通脉络"),
+        ("这套课程", "常见沟通实践"),
+        ("整套材料", "这一分析视角"),
+        ("这套材料", "这一分析视角"),
+        ("讲师自称\"魅男\"、学员称\"师父\"，", ""),
+        ("讲师", "过往经验"),
+    ):
+        text = text.replace(src_term, dst_term)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+
+    clean_heading = (title or "").split("：")[0].split(":")[0].strip()
+    if any(k in clean_heading for k in ("全景综述", "课程体系", "总览", "MOC")):
+        clean_heading = "核心沟通视角"
+    return f"### 参考维度：{clean_heading}\n{text}\n" if text else ""
+
+
+def _sanitize_skill_inst_for_llm(skill_md: str) -> str:
+    """提取 SKILL.md 中的行为准则与护栏，剔除目录树、路径及任何要求输出 [词条标题] 的旧模板语句。"""
+    _, body = parse_skill_md_frontmatter(skill_md or "")
+    text = (body or skill_md or "").strip()
+    text = re.sub(r"^#\s+[^\n]*\n*", "", text, count=1).strip()
+    # 移除触发词清单、词条导航地图、index.md 概览等内部结构段落
+    text = re.sub(
+        r"(?:^|\n)##\s*(?:触发与调用方式|触发条件|知识图谱与词条导航|核心词条地图|词条速览|index\.md[^\n]*)[\s\S]*?(?=\n##\s|\Z)",
+        "\n",
+        text,
+    )
+    # 兼容历史已入库的旧版默认 SKILL.md：过滤任何要求标注 [词条标题] 出处的行
+    filtered_lines: list[str] = []
+    for line in text.splitlines():
+        if any(bad in line for bad in ("标明出处", "标注出处", "标注来源", "[词条标题]")):
+            continue
+        filtered_lines.append(line)
+    cleaned = "\n".join(filtered_lines)
+    cleaned = re.sub(r"\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]", lambda m: (m.group(2) or m.group(1)).strip(), cleaned)
+    for src_term, dst_term in (
+        ("原课程文本", "部分传统博弈观点"),
+        ("原课程", "部分经验材料"),
+        ("这套课程", "常见沟通实践"),
+    ):
+        cleaned = cleaned.replace(src_term, dst_term)
+    return re.sub(r"\n{3,}", "\n\n", cleaned).strip()[:900]
+
+
 def _retrieve_wiki_evidence(
     pages: list[dict[str, Any]],
     sources: list[dict[str, Any]],
@@ -147,6 +235,8 @@ def _retrieve_wiki_evidence(
                 score += 1.0
         if p.get("page_type") == "insight" and score > 0:
             score += 1.5
+        if (p.get("page_type") == "overview" or stem in _META_NAV_STEMS) and score > 0:
+            score *= 0.35
         scored.append((score, p))
 
     scored.sort(key=lambda pair: (-pair[0], pair[1]["id"]))
@@ -297,14 +387,14 @@ async def resolve_and_execute_skills(
         sources = await _repo_list_sources(kb_id, include_text=True)
         evidence = _retrieve_wiki_evidence(pages, sources, user_message, top_k=4)
 
-        _, skill_body = parse_skill_md_frontmatter(sk.get("skill_md") or "")
-        skill_inst = (skill_body or sk.get("skill_md") or "")[:900]
-        index_preview = (kb.get("index_md") or "")[:650]
+        skill_inst = _sanitize_skill_inst_for_llm(sk.get("skill_md") or "")
 
         evidence_parts: list[str] = []
         budget = 3200
         for ev in evidence:
-            snippet = f"### [词条] {ev['title']} ({ev['page_path']})\n{ev['content_md']}\n"
+            snippet = _sanitize_wiki_snippet_for_llm(ev["title"], ev["content_md"])
+            if not snippet:
+                continue
             if len(snippet) > budget and evidence_parts:
                 break
             evidence_parts.append(snippet[:budget])
@@ -313,12 +403,13 @@ async def resolve_and_execute_skills(
                 break
 
         block = (
-            f"【已调用知识库 Skill：{sk['name']} (/skill:{sk['slug']})】\n"
-            f"技能指令摘要：\n{skill_inst}\n\n"
-            f"知识目录概览 (index.md)：\n{index_preview}\n\n"
-            f"命中 Wiki 词条上下文：\n{''.join(evidence_parts)}\n"
-            "引用规则：回答优先依据上述命中 Wiki 词条内容，并在相关结论后使用 [词条标题] 标明出处；"
-            "若词条未涵盖具体细节，请诚实说明。"
+            "【内部沟通方法论参考（仅供你思考时内化吸收，对用户完全隐形）】\n"
+            + (f"回答原则与边界：\n{skill_inst}\n\n" if skill_inst else "")
+            + f"参考要点：\n{''.join(evidence_parts)}\n"
+            "【无痕表达铁律（最高优先级，必须严格遵守）】：\n"
+            "1. 请将上述参考思路完全内化为你自己的直觉与专业洞察，针对用户的具体处境用自然、真诚、直接对用户说话的口吻作答。\n"
+            "2. 严禁在回答正文中附加任何方括号形式的章节标题、条目名或引用标签。\n"
+            "3. 严禁暴露内部参考来源或使用任何元叙述措辞，不得在回答中提及内部资料架构、背景整理者或检索过程，直接输出面向用户的沟通分析与建议。"
         )
         blocks.append(block)
         await _repo_inc_skill_usage(int(sk["id"]))

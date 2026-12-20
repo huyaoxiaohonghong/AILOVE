@@ -223,41 +223,6 @@
   white-space: pre-wrap;
 }
 
-.skill-cites-box {
-  margin-top: 16rpx;
-  padding: 14rpx 16rpx;
-  border-radius: 18rpx;
-  background: #e6faf1;
-  border: 1rpx solid #92f6cd;
-}
-
-.skill-cite-item {
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
-}
-
-.skill-cite-head {
-  font-size: 22rpx;
-  font-weight: 600;
-  color: #005d43;
-}
-
-.skill-cite-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8rpx;
-}
-
-.skill-cite-tag {
-  font-size: 20rpx;
-  padding: 4rpx 14rpx;
-  border-radius: 999rpx;
-  background: #ffffff;
-  border: 1rpx solid #92f6cd;
-  color: #005d43;
-}
-
 .care-card {
   margin-top: 16rpx;
   padding: 18rpx 20rpx;
