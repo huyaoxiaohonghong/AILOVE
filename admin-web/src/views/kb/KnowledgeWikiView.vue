@@ -6,9 +6,12 @@ import {
   ChatDotRound,
   Collection,
   Delete,
+  Document,
   Download,
+  Files,
   MagicStick,
   Plus,
+  Reading,
   Refresh,
   Search,
   Upload,
@@ -41,7 +44,7 @@ import {
   type KBWikiBaseItem,
   type KBWikiPageItem,
 } from '@/api/kb'
-import { renderMarkdown } from '@/utils/markdown'
+import { decodeUtf8Base64, renderMarkdown } from '@/utils/markdown'
 
 const router = useRouter()
 
@@ -58,7 +61,7 @@ const kbList = ref<KBWikiBaseItem[]>([])
 const searchKeyword = ref('')
 const activeKbId = ref<number | null>(null)
 const detail = ref<KBDetailResult | null>(null)
-const activeTab = ref<'raw' | 'wiki' | 'skill' | 'lint' | 'cli'>('raw')
+const activeTab = ref<'raw' | 'wiki' | 'skill' | 'lint' | 'cli'>('wiki')
 
 // raw/ 上传控制
 const rawFileInputRef = ref<HTMLInputElement | null>(null)
@@ -176,6 +179,9 @@ async function selectKb(kbId: number) {
     } else {
       wikiMode.value = 'index'
       activePage.value = null
+      if (activeTab.value === 'wiki' && res.sources.length > 0) {
+        activeTab.value = 'raw'
+      }
     }
   } finally {
     loadingDetail.value = false
@@ -216,17 +222,66 @@ async function openWikiPage(pageId: number) {
   pageEditForm.content_md = page.content_md || ''
 }
 
+function extractFileStem(pathStr: string): string {
+  const base = (pathStr || '').split('/').pop() || ''
+  return base.replace(/\.(md|markdown)$/i, '').trim().toLowerCase()
+}
+
 function jumpByWikilink(target: string) {
   const pages = detail.value?.pages || []
   const key = target.trim().toLowerCase()
+  if (!key) return
   const matched = pages.find(
-    (p) => p.title.trim().toLowerCase() === key || p.slug.trim().toLowerCase() === key,
+    (p) =>
+      p.title.trim().toLowerCase() === key ||
+      p.slug.trim().toLowerCase() === key ||
+      extractFileStem(p.page_path) === key,
   )
   if (matched) {
+    activeTab.value = 'wiki'
     void openWikiPage(matched.id)
-  } else {
-    ElMessage.info(`暂未找到词条「${target}」，可在编译或编辑后补充`)
+    return
   }
+  const matchedRaw = (detail.value?.sources || []).find(
+    (s) => extractFileStem(s.filename) === key || extractFileStem(s.rel_path) === key,
+  )
+  if (matchedRaw) {
+    activeTab.value = 'raw'
+    ElMessage.success(`已定位至原始资料「${matchedRaw.rel_path || matchedRaw.filename}」`)
+    return
+  }
+  ElMessage.info(`暂未找到词条「${target}」，可在编译或编辑后补充`)
+}
+
+function handlePreviewClick(e: MouseEvent) {
+  const el = e.target as HTMLElement | null
+  if (!el) return
+  const wlBtn = el.closest<HTMLElement>('[data-wikilink]')
+  if (wlBtn?.dataset.wikilink) {
+    e.preventDefault()
+    jumpByWikilink(wlBtn.dataset.wikilink)
+    return
+  }
+  const copyBtn = el.closest<HTMLElement>('[data-copy-b64]')
+  if (copyBtn?.dataset.copyB64) {
+    e.preventDefault()
+    const code = decodeUtf8Base64(copyBtn.dataset.copyB64)
+    if (code && navigator.clipboard) {
+      void navigator.clipboard.writeText(code).then(() => ElMessage.success('代码已复制'))
+    }
+  }
+}
+
+const PAGE_TYPE_LABELS: Record<string, string> = {
+  overview: '总览',
+  concept: '词条',
+  summary: '摘要',
+  entity: '实体',
+  insight: '洞察',
+}
+
+function formatPageType(pageType: string): string {
+  return PAGE_TYPE_LABELS[pageType] || pageType
 }
 
 async function handleCreateKb() {
@@ -551,16 +606,27 @@ onMounted(() => {
           <div class="ws-banner">
             <div class="ws-banner-info">
               <div class="ws-title-row">
-                <el-icon><Collection /></el-icon>
-                <span class="ws-name">{{ activeKb.name }}</span>
-                <el-tag size="small" effect="plain">{{ activeKb.slug }}</el-tag>
-                <el-tag
-                  v-if="activeKb.last_lint_score !== null"
-                  size="small"
-                  :type="activeKb.last_lint_score >= 80 ? 'success' : 'warning'"
-                >
-                  健康度 {{ activeKb.last_lint_score }}分
-                </el-tag>
+                <span class="ws-title-icon">
+                  <el-icon><Collection /></el-icon>
+                </span>
+                <h3 class="ws-name">{{ activeKb.name }}</h3>
+                <div class="ws-badges">
+                  <el-tag size="small" effect="plain" class="ws-slug-tag">{{ activeKb.slug }}</el-tag>
+                  <el-tag
+                    size="small"
+                    :type="activeKb.visibility === 'public' ? 'success' : 'info'"
+                    effect="plain"
+                  >
+                    {{ activeKb.visibility === 'public' ? '公开共享' : '私有空间' }}
+                  </el-tag>
+                  <el-tag
+                    v-if="activeKb.last_lint_score !== null"
+                    size="small"
+                    :type="activeKb.last_lint_score >= 80 ? 'success' : 'warning'"
+                  >
+                    健康度 {{ activeKb.last_lint_score }}分
+                  </el-tag>
+                </div>
               </div>
               <p class="ws-desc">{{ activeKb.description || '基于 LLM Wiki 架构增量编排的互链知识库' }}</p>
             </div>
@@ -584,6 +650,7 @@ onMounted(() => {
                 type="danger"
                 plain
                 :icon="Delete"
+                title="删除知识库"
                 @click="handleDeleteKb"
               />
             </div>
@@ -591,7 +658,7 @@ onMounted(() => {
 
           <el-tabs v-model="activeTab" class="ws-tabs">
             <!-- Tab 1: raw/ 原始资料 -->
-            <el-tab-pane :label="`raw/ 原始资料 (${detail?.sources.length || 0})`" name="raw">
+            <el-tab-pane :label="`原始资料 (${detail?.sources.length || 0})`" name="raw">
               <div class="tab-toolbar">
                 <div class="toolbar-left">
                   <input
@@ -666,49 +733,62 @@ onMounted(() => {
             </el-tab-pane>
 
             <!-- Tab 2: wiki/ 互链浏览器 -->
-            <el-tab-pane :label="`wiki/ 知识图谱 (${detail?.pages.length || 0})`" name="wiki">
+            <el-tab-pane :label="`知识图谱 (${detail?.pages.length || 0})`" name="wiki">
               <div class="wiki-split">
                 <div class="wiki-tree">
                   <div class="tree-group-label">系统索引层</div>
-                  <div
+                  <button
+                    type="button"
                     class="tree-node"
                     :class="{ 'is-active': wikiMode === 'index' }"
                     @click="wikiMode = 'index'"
                   >
-                    📑 index.md（全库地图）
-                  </div>
-                  <div
+                    <el-icon class="tree-icon"><Reading /></el-icon>
+                    <span class="node-title">index.md · 全库地图</span>
+                  </button>
+                  <button
+                    type="button"
                     class="tree-node"
                     :class="{ 'is-active': wikiMode === 'schema' }"
                     @click="wikiMode = 'schema'"
                   >
-                    📐 SCHEMA.md（编译规范）
-                  </div>
-                  <div
+                    <el-icon class="tree-icon"><Files /></el-icon>
+                    <span class="node-title">SCHEMA.md · 编译规范</span>
+                  </button>
+                  <button
+                    type="button"
                     class="tree-node"
                     :class="{ 'is-active': wikiMode === 'log' }"
                     @click="wikiMode = 'log'"
                   >
-                    📜 log.md（操作流水）
-                  </div>
+                    <el-icon class="tree-icon"><Document /></el-icon>
+                    <span class="node-title">log.md · 操作流水</span>
+                  </button>
 
-                  <div class="tree-group-label" style="margin-top: 12px">Wiki 词条页</div>
-                  <div
+                  <div class="tree-group-label tree-group-gap">
+                    <span>Wiki 词条页</span>
+                    <span class="tree-count">{{ detail?.pages.length || 0 }}</span>
+                  </div>
+                  <button
                     v-for="p in detail?.pages || []"
                     :key="p.id"
+                    type="button"
                     class="tree-node"
                     :class="{ 'is-active': wikiMode === 'page' && activePage?.id === p.id }"
+                    :title="p.title"
                     @click="openWikiPage(p.id)"
                   >
-                    <span class="node-type">{{ p.page_type }}</span>
+                    <span class="node-type" :class="`is-${p.page_type}`">{{ formatPageType(p.page_type) }}</span>
                     <span class="node-title">{{ p.title }}</span>
-                  </div>
+                  </button>
                 </div>
 
                 <div class="wiki-reader">
                   <template v-if="wikiMode === 'schema'">
                     <div class="reader-head">
-                      <strong>SCHEMA.md（LLM Wiki 编排与引用规范）</strong>
+                      <div class="reader-title-group">
+                        <strong class="reader-title">SCHEMA.md · LLM Wiki 编排与引用规范</strong>
+                      </div>
                       <el-button v-if="canManage" type="primary" size="small" @click="handleSaveSchema">
                         保存 SCHEMA.md
                       </el-button>
@@ -724,18 +804,22 @@ onMounted(() => {
 
                   <template v-else-if="wikiMode === 'index' || wikiMode === 'log'">
                     <div class="reader-head">
-                      <strong>{{ wikiMode === 'index' ? 'index.md · 知识全览地图' : 'log.md · 追加式时间线日志' }}</strong>
+                      <div class="reader-title-group">
+                        <strong class="reader-title">
+                          {{ wikiMode === 'index' ? 'index.md · 知识全览地图' : 'log.md · 追加式时间线日志' }}
+                        </strong>
+                      </div>
                     </div>
-                    <div class="md-preview" v-html="renderedWikiHtml" />
+                    <div class="md-preview" @click="handlePreviewClick" v-html="renderedWikiHtml" />
                   </template>
 
                   <template v-else-if="activePage">
                     <div class="reader-head">
-                      <div>
-                        <strong>{{ activePage.title }}</strong>
-                        <el-tag size="small" effect="plain" style="margin-left: 8px">
+                      <div class="reader-title-group">
+                        <strong class="reader-title">{{ activePage.title }}</strong>
+                        <span class="reader-path-pill">
                           {{ activePage.page_path }} · v{{ activePage.version }}
-                        </el-tag>
+                        </span>
                       </div>
                       <div v-if="canManage" class="reader-ops">
                         <el-button size="small" @click="wikiEditing = !wikiEditing">
@@ -751,16 +835,17 @@ onMounted(() => {
                     </div>
 
                     <div v-if="activePage.links.length > 0" class="wikilink-bar">
-                      <span class="wl-label">[[互链词条]]：</span>
-                      <el-tag
+                      <span class="wl-label">关联图谱</span>
+                      <button
                         v-for="lnk in activePage.links"
                         :key="lnk"
-                        size="small"
+                        type="button"
                         class="wl-chip"
                         @click="jumpByWikilink(lnk)"
                       >
-                        [[{{ lnk }}]]
-                      </el-tag>
+                        <span>{{ lnk }}</span>
+                        <span class="wl-arrow">↗</span>
+                      </button>
                     </div>
 
                     <template v-if="wikiEditing">
@@ -773,14 +858,14 @@ onMounted(() => {
                         class="mono-editor"
                       />
                     </template>
-                    <div v-else class="md-preview" v-html="renderedWikiHtml" />
+                    <div v-else class="md-preview" @click="handlePreviewClick" v-html="renderedWikiHtml" />
                   </template>
                 </div>
               </div>
             </el-tab-pane>
 
             <!-- Tab 3: SKILL.md 技能封装与测试 -->
-            <el-tab-pane label="SKILL.md 技能工坊" name="skill">
+            <el-tab-pane label="Skill 工坊" name="skill">
               <KbSkillTab
                 v-model:test-query-text="testQueryText"
                 :detail="detail"
@@ -796,7 +881,7 @@ onMounted(() => {
             </el-tab-pane>
 
             <!-- Tab 4: Lint 健康体检 -->
-            <el-tab-pane label="Lint 健康体检" name="lint">
+            <el-tab-pane label="健康体检" name="lint">
               <div class="tab-toolbar">
                 <span>定期巡检死链、孤立词条与未编译源文件，保持知识图谱长期高质量。</span>
                 <el-button v-if="canManage" type="primary" :loading="linting" @click="handleRunLint">
@@ -830,7 +915,7 @@ onMounted(() => {
             </el-tab-pane>
 
             <!-- Tab 5: 本地整包 CLI 指南 -->
-            <el-tab-pane label="本地整包 CLI 说明" name="cli">
+            <el-tab-pane label="CLI 指南" name="cli">
               <el-alert
                 type="info"
                 show-icon
@@ -878,50 +963,58 @@ python3 scripts/llm_wiki_skill_cli.py upload ./my-skill.zip \
 .kb-studio-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .page-header {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px 20px;
   flex-wrap: wrap;
+  margin-bottom: 0;
 }
 
 .page-title {
   margin: 0;
-  font-size: 20px;
+  font-family: var(--ailove-font-editorial);
+  font-size: 24px;
   font-weight: 700;
-  color: #1f2937;
+  letter-spacing: -0.02em;
+  color: var(--ailove-ink-primary);
 }
 
 .page-subtitle {
-  margin: 4px 0 0;
+  margin: 5px 0 0;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--ailove-ink-muted);
+  max-width: 720px;
 }
 
 .header-actions {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .studio-grid {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 244px minmax(0, 1fr);
   gap: 16px;
-  min-height: 620px;
+  align-items: start;
 }
 
 .kb-rail {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 12px;
+  background: var(--ailove-surface);
+  border: 1px solid var(--ailove-border);
+  border-radius: var(--ailove-radius-lg);
+  box-shadow: var(--ailove-shadow-card);
+  padding: 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  min-width: 0;
 }
 
 .rail-list {
@@ -929,65 +1022,75 @@ python3 scripts/llm_wiki_skill_cli.py upload ./my-skill.zip \
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
-  max-height: 640px;
+  max-height: calc(100vh - 220px);
 }
 
 .kb-card {
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #eef0f4;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(225, 190, 192, 0.36);
+  background: #ffffff;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: all 0.18s var(--ailove-ease);
 }
 
 .kb-card:hover {
-  border-color: #f48fb1;
-  background: #fff9fb;
+  border-color: var(--ailove-brand-200);
+  background: #fffafb;
 }
 
 .kb-card.is-active {
-  border-color: #e1467b;
-  background: #fff4f8;
+  border-color: var(--ailove-brand-400);
+  background: var(--ailove-brand-50);
+  box-shadow: 0 4px 14px -6px rgba(162, 15, 57, 0.18);
 }
 
 .kb-card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
 
 .kb-card-name {
   font-weight: 600;
   font-size: 13.5px;
-  color: #1f2937;
+  line-height: 1.38;
+  color: var(--ailove-ink-primary);
+  word-break: break-word;
 }
 
 .kb-card-slug {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--ailove-font-mono);
   font-size: 11px;
-  color: #9ca3af;
-  margin-top: 3px;
+  color: var(--ailove-ink-muted);
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kb-card-meta {
-  margin-top: 6px;
+  margin-top: 7px;
   display: flex;
-  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   font-size: 11.5px;
-  color: #6b7280;
+  color: var(--ailove-ink-secondary);
 }
 
 .skill-on {
-  color: #16a34a;
+  color: var(--ailove-success);
   font-weight: 600;
 }
 
 .kb-workspace {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 16px;
+  background: var(--ailove-surface);
+  border: 1px solid var(--ailove-border);
+  border-radius: var(--ailove-radius-lg);
+  box-shadow: var(--ailove-shadow-card);
+  padding: 20px 22px;
   min-width: 0;
 }
 
@@ -995,43 +1098,99 @@ python3 scripts/llm_wiki_skill_cli.py upload ./my-skill.zip \
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #f1f5f9;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ailove-border);
+  margin-bottom: 10px;
+}
+
+.ws-banner-info {
+  flex: 1 1 360px;
+  min-width: 0;
 }
 
 .ws-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.ws-title-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--ailove-brand-50);
+  border: 1px solid var(--ailove-brand-200);
+  color: var(--ailove-brand-600);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
 }
 
 .ws-name {
-  font-size: 16px;
+  margin: 0;
+  font-family: var(--ailove-font-editorial);
+  font-size: 19px;
   font-weight: 700;
-  color: #111827;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  color: var(--ailove-ink-primary);
+  word-break: break-word;
+}
+
+.ws-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ws-slug-tag {
+  font-family: var(--ailove-font-mono);
 }
 
 .ws-desc {
-  margin: 4px 0 0;
-  font-size: 12.5px;
-  color: #6b7280;
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.56;
+  color: var(--ailove-ink-secondary);
+  max-width: 820px;
 }
 
 .ws-banner-ops {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.ws-tabs :deep(.el-tabs__item) {
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 0 14px;
+}
+
+.ws-tabs :deep(.el-tabs__item.is-active) {
+  font-weight: 600;
+  color: var(--ailove-brand-600);
+}
+
+.ws-tabs :deep(.el-tabs__active-bar) {
+  background-color: var(--ailove-brand-600);
 }
 
 .tab-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 10px 14px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .toolbar-left,
@@ -1048,118 +1207,436 @@ python3 scripts/llm_wiki_skill_cli.py upload ./my-skill.zip \
 
 .wiki-split {
   display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 14px;
-  min-height: 460px;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 18px;
+  min-height: 480px;
+  align-items: start;
 }
 
 .wiki-tree {
-  border-right: 1px solid #f1f5f9;
-  padding-right: 10px;
-  max-height: 520px;
+  border: 1px solid rgba(225, 190, 192, 0.34);
+  border-radius: 12px;
+  background: #fcfaf8;
+  padding: 10px 8px;
+  max-height: 580px;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .tree-group-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 11px;
   font-weight: 700;
-  color: #9ca3af;
-  margin-bottom: 6px;
-  text-transform: uppercase;
+  color: var(--ailove-ink-muted);
+  padding: 2px 8px 6px;
+  letter-spacing: 0.04em;
+}
+
+.tree-group-gap {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(225, 190, 192, 0.28);
+}
+
+.tree-count {
+  font-family: var(--ailove-font-mono);
+  font-size: 10.5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ailove-well);
+  color: var(--ailove-ink-secondary);
 }
 
 .tree-node {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 7px;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 8px;
   font-size: 12.5px;
-  color: #374151;
+  font-family: inherit;
+  color: var(--ailove-ink-secondary);
   cursor: pointer;
+  transition: background 0.15s, color 0.15s;
 }
 
 .tree-node:hover {
-  background: #f9fafb;
+  background: rgba(162, 15, 57, 0.05);
+  color: var(--ailove-ink-primary);
 }
 
 .tree-node.is-active {
-  background: #fff1f5;
-  color: #c83553;
+  background: var(--ailove-brand-50);
+  color: var(--ailove-brand-600);
   font-weight: 600;
 }
 
+.tree-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
 .node-type {
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: #f3f4f6;
-  color: #6b7280;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ailove-well);
+  color: var(--ailove-ink-secondary);
+  flex-shrink: 0;
+}
+
+.node-type.is-overview {
+  background: #fff3e4;
+  color: #8b5000;
+}
+
+.node-type.is-insight {
+  background: #e8fbf3;
+  color: #005d43;
+}
+
+.tree-node.is-active .node-type {
+  background: #ffdadc;
+  color: var(--ailove-brand-600);
 }
 
 .node-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .wiki-reader {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .reader-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 10px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(225, 190, 192, 0.3);
+  margin-bottom: 12px;
+}
+
+.reader-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.reader-title {
+  font-family: var(--ailove-font-editorial);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ailove-ink-primary);
+  line-height: 1.35;
+}
+
+.reader-path-pill {
+  font-family: var(--ailove-font-mono);
+  font-size: 11.5px;
+  color: var(--ailove-ink-muted);
+  background: var(--ailove-subtle);
+  border: 1px solid rgba(225, 190, 192, 0.36);
+  padding: 2px 9px;
+  border-radius: 999px;
+  word-break: break-all;
 }
 
 .reader-ops {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .wikilink-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #fff9fb;
-  border: 1px dashed #f3c4d3;
+  gap: 6px 8px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fff7f9;
+  border: 1px solid rgba(196, 46, 79, 0.18);
 }
 
 .wl-label {
-  font-size: 12px;
-  color: #9d174d;
-  font-weight: 600;
+  font-size: 11.5px;
+  color: var(--ailove-brand-600);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin-right: 2px;
 }
 
 .wl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ailove-brand-200);
+  background: #ffffff;
+  color: var(--ailove-brand-600);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
   cursor: pointer;
+  transition: all 0.15s var(--ailove-ease);
+}
+
+.wl-chip:hover {
+  background: var(--ailove-brand-600);
+  border-color: var(--ailove-brand-600);
+  color: #ffffff;
+}
+
+.wl-arrow {
+  font-size: 10.5px;
+  opacity: 0.7;
 }
 
 .md-preview {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #fafafa;
-  border: 1px solid #f1f5f9;
-  max-height: 440px;
+  padding: 18px 22px;
+  border-radius: 14px;
+  background: #fffdfb;
+  border: 1px solid var(--ailove-border);
+  max-height: 540px;
   overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.72;
+  color: var(--ailove-ink-primary);
+}
+
+.md-preview :deep(.md-frontmatter) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed rgba(225, 190, 192, 0.5);
+}
+
+.md-preview :deep(.md-fm-chip) {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.md-preview :deep(.md-fm-chip.is-type) {
+  background: var(--ailove-brand-50);
+  color: var(--ailove-brand-600);
+  border: 1px solid var(--ailove-brand-200);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.md-preview :deep(.md-fm-chip.is-tag) {
+  background: var(--ailove-subtle);
+  color: var(--ailove-ink-secondary);
+  border: 1px solid rgba(225, 190, 192, 0.35);
+}
+
+.md-preview :deep(.md-fm-chip.is-meta) {
+  font-family: var(--ailove-font-mono);
+  background: #fff6e8;
+  color: #8b5000;
+}
+
+.md-preview :deep(.md-h) {
+  color: var(--ailove-ink-primary);
+  line-height: 1.35;
+}
+
+.md-preview :deep(.md-h1) {
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(225, 190, 192, 0.35);
+  font-family: var(--ailove-font-editorial);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.md-preview :deep(.md-h2) {
+  margin: 20px 0 10px;
+  padding-left: 10px;
+  border-left: 3px solid var(--ailove-brand-400);
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+.md-preview :deep(.md-h3),
+.md-preview :deep(.md-h4) {
+  margin: 14px 0 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.md-preview :deep(.md-p) {
+  margin: 0 0 10px;
+  color: var(--ailove-ink-primary);
+}
+
+.md-preview :deep(.md-quote) {
+  margin: 10px 0 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--ailove-brand-400);
+  border-radius: 0 10px 10px 0;
+  background: #fff6f8;
+  color: var(--ailove-ink-secondary);
   font-size: 13.5px;
-  line-height: 1.7;
+}
+
+.md-preview :deep(.md-list) {
+  margin: 6px 0 12px;
+  padding-left: 20px;
+}
+
+.md-preview :deep(.md-list li) {
+  margin-bottom: 5px;
+}
+
+.md-preview :deep(.md-hr) {
+  border: none;
+  border-top: 1px solid rgba(225, 190, 192, 0.42);
+  margin: 16px 0;
+}
+
+.md-preview :deep(.md-inline-code) {
+  font-family: var(--ailove-font-mono);
+  font-size: 12.5px;
+  padding: 1.5px 6px;
+  border-radius: 5px;
+  background: #f5eff0;
+  color: #8f1434;
+}
+
+.md-preview :deep(.md-wikilink) {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  margin: 0 1px;
+  border-radius: 999px;
+  border: 1px solid var(--ailove-brand-200);
+  background: var(--ailove-brand-50);
+  color: var(--ailove-brand-600);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: all 0.15s var(--ailove-ease);
+}
+
+.md-preview :deep(.md-wikilink:hover) {
+  background: var(--ailove-brand-600);
+  border-color: var(--ailove-brand-600);
+  color: #ffffff;
+}
+
+.md-preview :deep(.md-table-wrap) {
+  margin: 10px 0 14px;
+  overflow-x: auto;
+  border: 1px solid rgba(225, 190, 192, 0.45);
+  border-radius: 10px;
+}
+
+.md-preview :deep(.md-table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: #ffffff;
+}
+
+.md-preview :deep(.md-table th),
+.md-preview :deep(.md-table td) {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid rgba(225, 190, 192, 0.32);
+  vertical-align: top;
+}
+
+.md-preview :deep(.md-table th) {
+  background: var(--ailove-subtle);
+  color: var(--ailove-ink-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.md-preview :deep(.md-table tr:last-child td) {
+  border-bottom: none;
+}
+
+.md-preview :deep(.md-code-block) {
+  margin: 10px 0 14px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #2d2228;
+  background: #1c1519;
+}
+
+.md-preview :deep(.md-code-head) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 12px;
+  background: #281e23;
+  color: #d6c3c9;
+  font-size: 11.5px;
+}
+
+.md-preview :deep(.md-copy-btn) {
+  border: 1px solid rgba(255, 218, 220, 0.25);
+  background: transparent;
+  color: #ffdadc;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.md-preview :deep(.md-pre) {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  color: #f8f1f3;
+  font-family: var(--ailove-font-mono);
+  font-size: 12.5px;
+  line-height: 1.58;
 }
 
 .mono-editor :deep(textarea) {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--ailove-font-mono);
   font-size: 12.5px;
 }
 
 .lint-grid {
   display: grid;
-  grid-template-columns: 190px 1fr;
+  grid-template-columns: 190px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -1168,36 +1645,59 @@ python3 scripts/llm_wiki_skill_cli.py upload ./my-skill.zip \
   padding: 20px 14px;
   border-radius: 12px;
   background: linear-gradient(135deg, #fff1f5, #fffafc);
-  border: 1px solid #f7c5d5;
+  border: 1px solid var(--ailove-brand-200);
   text-align: center;
 }
 
 .score-val {
+  font-family: var(--ailove-font-editorial);
   font-size: 38px;
   font-weight: 800;
-  color: #c83553;
+  color: var(--ailove-brand-600);
 }
 
 .score-label {
   font-size: 12.5px;
   font-weight: 600;
-  color: #8f234c;
+  color: var(--ailove-ink-secondary);
 }
 
 .score-time {
   margin-top: 8px;
   font-size: 11px;
-  color: #9e5872;
+  color: var(--ailove-ink-muted);
 }
 
 .cli-code {
   margin: 0;
-  padding: 14px;
-  border-radius: 10px;
-  background: #111827;
-  color: #e5e7eb;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #1c1519;
+  color: #f8f1f3;
+  font-family: var(--ailove-font-mono);
   font-size: 12.5px;
-  line-height: 1.6;
+  line-height: 1.62;
   overflow-x: auto;
+}
+
+@media (max-width: 1080px) {
+  .studio-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rail-list {
+    max-height: 240px;
+  }
+}
+
+@media (max-width: 860px) {
+  .wiki-split,
+  .lint-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wiki-tree {
+    max-height: 220px;
+  }
 }
 </style>

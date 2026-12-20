@@ -62,7 +62,7 @@ const emit = defineEmits<{
           <el-input v-model="skillForm.description" :disabled="!canManage" />
         </el-form-item>
         <el-form-item label="可见范围">
-          <el-select v-model="skillForm.visibility" :disabled="!canManage" style="width: 160px">
+          <el-select v-model="skillForm.visibility" :disabled="!canManage" style="width: 224px">
             <el-option label="私有（仅自己可见调用）" value="private" />
             <el-option label="公开（全平台与小程序可用）" value="public" />
           </el-select>
@@ -100,7 +100,7 @@ const emit = defineEmits<{
     <!-- 在线检索测试 -->
     <div class="skill-test-card">
       <div class="card-head">
-        <strong><el-icon><Reading /></el-icon> 在线测试 Skill 命中与引用效果</strong>
+        <strong class="card-head-title"><el-icon><Reading /></el-icon><span>在线测试 Skill 命中与引用效果</span></strong>
         <el-tag v-if="detail?.skill" size="small" type="success" effect="plain">
           已调用 {{ detail.skill.usage_count }} 次
         </el-tag>
@@ -138,30 +138,42 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  color: var(--ailove-ink-primary);
+}
+
+.card-head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .mono-editor :deep(textarea) {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--ailove-font-mono);
   font-size: 12.5px;
 }
 
 .skill-layout {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
   gap: 16px;
+  align-items: start;
 }
 
 .skill-form-card,
 .skill-test-card {
-  padding: 14px;
-  border-radius: 10px;
-  border: 1px solid #eef0f4;
-  background: #fcfcfd;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(225, 190, 192, 0.38);
+  background: #fffdfb;
+  min-width: 0;
 }
 
 .skill-btn-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 8px;
 }
@@ -176,35 +188,44 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: 420px;
+  max-height: 440px;
   overflow-y: auto;
 }
 
 .citation-card {
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 11px 13px;
+  border-radius: 10px;
   background: #ffffff;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--ailove-border);
 }
 
 .cite-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  color: var(--ailove-ink-primary);
 }
 
 .cite-path {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--ailove-font-mono);
   font-size: 11px;
-  color: #9ca3af;
-  margin-top: 2px;
+  color: var(--ailove-ink-muted);
+  margin-top: 3px;
+  word-break: break-all;
 }
 
 .cite-excerpt {
   margin: 6px 0 0;
   font-size: 12.5px;
-  color: #4b5563;
-  line-height: 1.5;
+  color: var(--ailove-ink-secondary);
+  line-height: 1.56;
+}
+
+@media (max-width: 1120px) {
+  .skill-layout {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

@@ -53,6 +53,16 @@ function renderInline(escaped: string): string {
       `<a class="md-link" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`,
   )
 
+  // Obsidian / LLM Wiki 双括号互链 [[target]] 或 [[target|label]]（支持表格转义 \|）
+  out = out.replace(/\[\[([^\]\n]+)\]\]/g, (_m, rawInner: string) => {
+    const cleaned = rawInner.replace(/\\\|/g, '|')
+    const pipeIdx = cleaned.indexOf('|')
+    const rawTarget = (pipeIdx >= 0 ? cleaned.slice(0, pipeIdx) : cleaned).split('#')[0]?.trim() || ''
+    const display = (pipeIdx >= 0 ? cleaned.slice(pipeIdx + 1) : cleaned).trim() || rawTarget
+    if (!rawTarget) return _m
+    return `<button type="button" class="md-wikilink" data-wikilink="${rawTarget}">${display}</button>`
+  })
+
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   out = out.replace(/~~([^~]+)~~/g, '<del>$1</del>')
   out = out.replace(/(^|[^\w*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
@@ -63,7 +73,15 @@ function renderInline(escaped: string): string {
 
 function splitTableRow(line: string): string[] {
   const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '')
-  return trimmed.split('|').map((cell) => cell.trim())
+  const masked = trimmed
+    .replace(/\\\|/g, '\u0000ESC_PIPE\u0000')
+    .replace(/\[\[([^\]\n]+)\]\]/g, (m) => m.replace(/\|/g, '\u0000WL_PIPE\u0000'))
+  return masked.split('|').map((cell) =>
+    cell
+      .replace(/\u0000ESC_PIPE\u0000/g, '\\|')
+      .replace(/\u0000WL_PIPE\u0000/g, '|')
+      .trim(),
+  )
 }
 
 function isTableSeparator(line: string): boolean {
@@ -197,11 +215,79 @@ function renderTextSegment(segment: string): string {
   return html.join('')
 }
 
-export function renderMarkdown(source: string): string {
-  const normalized = (source || '').replace(/\r\n?/g, '\n')
-  if (!normalized.trim()) return ''
+function extractLeadingFrontmatter(normalized: string): { metaHtml: string; body: string } {
+  const trimmedStart = normalized.replace(/^\ufeff/, '')
+  const match = /^---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/.exec(trimmedStart)
+  if (!match) {
+    return { metaHtml: '', body: trimmedStart }
+  }
 
-  const parts: string[] = []
+  const yamlBlock = match[1] ?? ''
+  const lines = yamlBlock
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+
+  // 必须至少包含一行合法 key: value 才视为 YAML Frontmatter，避免误吞正文顶部分割线
+  if (lines.length === 0 || !lines.some((l) => /^[A-Za-z0-9_-]+\s*:/.test(l))) {
+    return { metaHtml: '', body: trimmedStart }
+  }
+
+  const chips: string[] = []
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i] ?? ''
+    const kv = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(line)
+    if (!kv) {
+      i += 1
+      continue
+    }
+    const key = (kv[1] ?? '').trim().toLowerCase()
+    const rawVal = (kv[2] ?? '').trim()
+    i += 1
+
+    const listItems: string[] = []
+    if (!rawVal) {
+      while (i < lines.length && /^-\s+/.test(lines[i] ?? '')) {
+        listItems.push((lines[i] ?? '').replace(/^-\s+/, '').trim())
+        i += 1
+      }
+    } else if (rawVal.startsWith('[') && rawVal.endsWith(']')) {
+      for (const part of rawVal.slice(1, -1).split(',')) {
+        const item = part.trim().replace(/^['"]|['"]$/g, '')
+        if (item) listItems.push(item)
+      }
+    }
+
+    if (key === 'type' && rawVal) {
+      chips.push(`<span class="md-fm-chip is-type">${escapeHtml(rawVal.replace(/^['"]|['"]$/g, ''))}</span>`)
+    } else if ((key === 'tags' || key === 'triggers') && listItems.length > 0) {
+      for (const tag of listItems.slice(0, 12)) {
+        chips.push(`<span class="md-fm-chip is-tag">#${escapeHtml(tag)}</span>`)
+      }
+    } else if (rawVal && ['version', 'slug', 'kb_slug'].includes(key)) {
+      chips.push(
+        `<span class="md-fm-chip is-meta">${escapeHtml(key)}: ${escapeHtml(rawVal.replace(/^['"]|['"]$/g, ''))}</span>`,
+      )
+    }
+  }
+
+  const metaHtml =
+    chips.length > 0 ? `<div class="md-frontmatter" aria-label="文档元数据">${chips.join('')}</div>` : ''
+  return {
+    metaHtml,
+    body: trimmedStart.slice(match[0].length),
+  }
+}
+
+export function renderMarkdown(source: string): string {
+  const rawNormalized = (source || '').replace(/\r\n?/g, '\n')
+  if (!rawNormalized.trim()) return ''
+
+  const { metaHtml, body: normalized } = extractLeadingFrontmatter(rawNormalized)
+  if (!normalized.trim()) return metaHtml
+
+  const parts: string[] = metaHtml ? [metaHtml] : []
   const fenceRegex = /```([A-Za-z0-9_+-]*)\n([\s\S]*?)```/g
   let lastIdx = 0
   let match: RegExpExecArray | null = fenceRegex.exec(normalized)

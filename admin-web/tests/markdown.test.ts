@@ -78,3 +78,33 @@ test('renderMarkdown closes streaming unclosed code fences gracefully', () => {
   assert.ok(b64Match && b64Match[1])
   assert.equal(decodeUtf8Base64(b64Match[1]), 'const reply = "抱抱"')
 })
+
+test('renderMarkdown parses YAML frontmatter chips and clickable Obsidian wikilinks safely', () => {
+  const md = [
+    '---',
+    'type: concept',
+    'tags: [概念, 投资]',
+    '---',
+    '',
+    '# 服从性测试（CT）',
+    '',
+    '关联阅读：[[投资与沉没成本]] 与 [[02-方法论与边界|方法论边界]]。',
+  ].join('\n')
+
+  const html = renderMarkdown(md)
+  assert.equal(html.includes('<hr class="md-hr" />'), false)
+  assert.ok(html.includes('<div class="md-frontmatter"'))
+  assert.ok(html.includes('<span class="md-fm-chip is-type">concept</span>'))
+  assert.ok(html.includes('<span class="md-fm-chip is-tag">#概念</span>'))
+  assert.ok(html.includes('<span class="md-fm-chip is-tag">#投资</span>'))
+  assert.ok(
+    html.includes(
+      '<button type="button" class="md-wikilink" data-wikilink="投资与沉没成本">投资与沉没成本</button>',
+    ),
+  )
+  assert.ok(
+    html.includes(
+      '<button type="button" class="md-wikilink" data-wikilink="02-方法论与边界">方法论边界</button>',
+    ),
+  )
+})

@@ -238,6 +238,7 @@ async function handleLogout() {
 
 .brand-bar {
   height: 68px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -281,6 +282,7 @@ async function handleLogout() {
 
 .nav-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 14px 12px;
   display: flex;
@@ -357,6 +359,7 @@ async function handleLogout() {
 }
 
 .aside-footer {
+  flex-shrink: 0;
   padding: 12px 14px 16px;
   border-top: 1px solid var(--ailove-border);
 }
@@ -476,7 +479,7 @@ async function handleLogout() {
 }
 
 .workspace-content {
-  padding: 24px;
+  padding: 22px 24px 76px;
   overflow-y: auto;
 }
 
