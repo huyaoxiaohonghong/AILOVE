@@ -236,7 +236,8 @@ async def test_llm_wiki_build_publish_export_import_and_chat_invocation():
             "---\n\n# 约会流程宝典\n优先参考餐厅与转场建议。\n"
         ).encode()
         date_doc = "# 首次见面选址\n## 咖啡馆转场\n优先安静半开放座位。\n".encode()
-        folder_res = await client.post(
+        # 普通/小程序用户无权发布全平台 public 知识库或 Skill（防止跨用户 Prompt 投毒）
+        forbid_pub = await client.post(
             "/api/v1/kb/import-bundle",
             files=[
                 ("files", ("SKILL.md", custom_skill_md, "text/markdown")),
@@ -245,6 +246,23 @@ async def test_llm_wiki_build_publish_export_import_and_chat_invocation():
             data={
                 "rel_paths_json": json.dumps(["SKILL.md", "raw/first_date.md"]),
                 "visibility": "public",
+                "auto_compile": "true",
+                "use_llm": "false",
+            },
+            headers=wx_headers,
+        )
+        assert forbid_pub.status_code == 403
+        assert forbid_pub.json()["code"] == 40311
+
+        folder_res = await client.post(
+            "/api/v1/kb/import-bundle",
+            files=[
+                ("files", ("SKILL.md", custom_skill_md, "text/markdown")),
+                ("files", ("first_date.md", date_doc, "text/markdown")),
+            ],
+            data={
+                "rel_paths_json": json.dumps(["SKILL.md", "raw/first_date.md"]),
+                "visibility": "private",
                 "auto_compile": "true",
                 "use_llm": "false",
             },

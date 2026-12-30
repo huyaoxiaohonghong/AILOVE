@@ -227,6 +227,11 @@ def extract_text_from_file(filename: str, raw_bytes: bytes) -> tuple[str, str]:
                     15 * 1024 * 1024,
                     f"DOCX「{filename}」解压正文超出 15 MB 安全上限",
                 )
+            if re.search(rb"<!(?:doctype|entity)\b", xml_bytes, re.IGNORECASE):
+                raise BusinessException(
+                    f"DOCX「{filename}」包含不安全的 XML DTD/实体声明，已拒绝解析",
+                    code=40074,
+                )
             root = ElementTree.fromstring(xml_bytes)
             paragraphs: list[str] = []
             for p_node in root.iter():
@@ -240,6 +245,8 @@ def extract_text_from_file(filename: str, raw_bytes: bytes) -> tuple[str, str]:
                     if line:
                         paragraphs.append(line)
             text = "\n\n".join(paragraphs)
+        except BusinessException:
+            raise
         except Exception as exc:
             raise BusinessException(f"DOCX 解析失败（{filename}）：{exc}", code=40074) from exc
         if not text.strip():

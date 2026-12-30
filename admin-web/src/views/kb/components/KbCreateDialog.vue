@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { KBVisibility } from '@/api/kb'
+import { useAuthStore } from '@/stores/auth'
 
 const visible = defineModel<boolean>('visible', { required: true })
+const authStore = useAuthStore()
+const canPublishPublic = computed(() => authStore.hasPermission('kb:manage'))
 
 defineProps<{
   form: {
@@ -32,7 +36,11 @@ const emit = defineEmits<{
       <el-form-item label="可见范围">
         <el-select v-model="form.visibility" style="width: 100%">
           <el-option label="私有（仅自己账号与小程序可见）" value="private" />
-          <el-option label="公开（全站与小程序用户均可调用）" value="public" />
+          <el-option
+            :label="canPublishPublic ? '公开（全站与小程序用户均可调用）' : '公开（需平台知识库管理权限）'"
+            value="public"
+            :disabled="!canPublishPublic"
+          />
         </el-select>
       </el-form-item>
     </el-form>

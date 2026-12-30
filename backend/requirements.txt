@@ -19,3 +19,4 @@ python-multipart>=0.0.12
 dnspython>=2.7.0
 pillow>=11.0.0
 pypdf>=5.0.0
+pyyaml>=6.0.2

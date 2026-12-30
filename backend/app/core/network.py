@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import ipaddress
+import re
+import socket
 from collections.abc import Iterable
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import Request
 
@@ -21,6 +23,7 @@ _TRUSTED_PROXY_NETWORKS = (
     ipaddress.ip_network("fc00::/7"),
     ipaddress.ip_network("fe80::/10"),
 )
+_CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
 
 
 def _normalize_ip(raw: str | None) -> str:
@@ -118,8 +121,91 @@ def extract_client_ip_from_asgi(scope: dict[str, Any], *, default: str = "") -> 
     )
 
 
-_BLOCKED_HOSTNAMES = frozenset({"localhost", "localhost.localdomain"})
-_BLOCKED_HOST_SUFFIXES = (".local", ".localhost", ".internal")
+_BLOCKED_HOSTNAMES = frozenset({"localhost", "localhost.localdomain", "metadata.google.internal"})
+_BLOCKED_HOST_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home.arpa")
+_SAFE_ASCII_FILENAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
+
+
+def _is_non_public_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
+        ip_obj = ip_obj.ipv4_mapped
+    if isinstance(ip_obj, ipaddress.IPv4Address) and ip_obj in _CGNAT_NETWORK:
+        return True
+    return (
+        ip_obj.is_loopback
+        or ip_obj.is_private
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+        or not ip_obj.is_global
+    )
+
+
+def _resolve_host_ips(host: str) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:
+    """解析域名对应的全部 A/AAAA IP，拦截指向内网/回环/元数据地址的公网域名（如 nip.io）。"""
+    resolved: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+    try:
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except OSError:
+        return resolved
+    for info in infos:
+        sockaddr = info[4]
+        if not sockaddr:
+            continue
+        raw_ip = str(sockaddr[0]).split("%", 1)[0]
+        try:
+            resolved.append(ipaddress.ip_address(raw_ip))
+        except ValueError:
+            continue
+    return resolved
+
+
+def validate_outbound_host(
+    raw_host: str,
+    *,
+    field_label: str = "目标主机",
+    error_code: int = 40061,
+    allow_private: bool = False,
+    resolve_dns: bool = True,
+) -> str:
+    """校验出站主机名或 IP（用于 HTTP URL 与 SMTP 服务器等），阻断内网探测与 DNS 指向内网绕过。"""
+    host = (raw_host or "").strip().lower().rstrip(".")
+    if not host or any(ch.isspace() or ch in {"/", "\\", "@", ":"} for ch in host if "[" not in raw_host):
+        # IPv6 字面量由 urlparse 提取后不含方括号，允许合法 IPv6 冒号
+        if not host:
+            raise BusinessException(f"{field_label} 缺少有效主机名", code=error_code)
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            raise BusinessException(f"{field_label} 主机名格式非法", code=error_code) from None
+
+    if allow_private:
+        return host
+
+    if host in _BLOCKED_HOSTNAMES or host.endswith(_BLOCKED_HOST_SUFFIXES):
+        raise BusinessException(f"不允许将 {field_label} 指向本机或内网域名", code=error_code)
+
+    try:
+        ip_obj = ipaddress.ip_address(host)
+    except ValueError:
+        if "." not in host:
+            raise BusinessException(
+                f"不允许将 {field_label} 指向容器/内网短主机名", code=error_code
+            ) from None
+        if resolve_dns:
+            for resolved_ip in _resolve_host_ips(host):
+                if _is_non_public_ip(resolved_ip):
+                    raise BusinessException(
+                        f"不允许将 {field_label} 指向解析为内网或保留 IP 的域名",
+                        code=error_code,
+                    )
+    else:
+        if _is_non_public_ip(ip_obj):
+            raise BusinessException(
+                f"不允许将 {field_label} 指向内网、回环或保留 IP 地址", code=error_code
+            )
+    return host
 
 
 def validate_outbound_url(
@@ -128,41 +214,54 @@ def validate_outbound_url(
     field_label: str = "目标地址",
     error_code: int = 40061,
     allow_private: bool = False,
+    resolve_dns: bool = True,
 ) -> str:
-    """校验出站 URL 安全性，拦截内网、回环、元数据 IP 与未限定短主机名（防 SSRF）。"""
+    """校验出站 URL 安全性，拦截内网、回环、元数据 IP、内嵌凭据与 DNS 指向内网域名（防 SSRF）。"""
     clean = (url or "").strip()
-    if not clean or not (clean.startswith("https://") or clean.startswith("http://")):
+    if (
+        not clean
+        or any(c in clean for c in ("\r", "\n", "\x00"))
+        or not (clean.startswith("https://") or clean.startswith("http://"))
+    ):
         raise BusinessException(
             f"请填写有效的 http(s):// {field_label}",
             code=error_code,
         )
     parsed = urlparse(clean)
+    if parsed.username is not None or parsed.password is not None:
+        raise BusinessException(f"{field_label} 不允许在 URL 中内嵌账号或密码凭据", code=error_code)
     host = (parsed.hostname or "").strip().lower().rstrip(".")
     if not host:
         raise BusinessException(f"{field_label} 缺少有效主机名", code=error_code)
 
-    if not allow_private:
-        if host in _BLOCKED_HOSTNAMES or host.endswith(_BLOCKED_HOST_SUFFIXES):
-            raise BusinessException(f"不允许将 {field_label} 指向本机或内网域名", code=error_code)
-        try:
-            ip_obj = ipaddress.ip_address(host)
-        except ValueError:
-            if "." not in host:
-                raise BusinessException(
-                    f"不允许将 {field_label} 指向容器/内网短主机名", code=error_code
-                ) from None
-        else:
-            if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
-                ip_obj = ip_obj.ipv4_mapped
-            if (
-                ip_obj.is_loopback
-                or ip_obj.is_private
-                or ip_obj.is_link_local
-                or ip_obj.is_multicast
-                or ip_obj.is_reserved
-                or ip_obj.is_unspecified
-            ):
-                raise BusinessException(
-                    f"不允许将 {field_label} 指向内网、回环或保留 IP 地址", code=error_code
-                )
+    validate_outbound_host(
+        host,
+        field_label=field_label,
+        error_code=error_code,
+        allow_private=allow_private,
+        resolve_dns=resolve_dns,
+    )
     return clean
+
+
+def build_content_disposition(filename: str, *, fallback: str = "download.bin") -> str:
+    """生成防响应头注入且兼容中文文件名的 RFC 5987 Content-Disposition 响应头。"""
+    cleaned = (filename or "").replace("\r", "").replace("\n", "").replace('"', "").strip()
+    if not cleaned:
+        cleaned = fallback
+    ascii_fallback = _SAFE_ASCII_FILENAME_RE.sub("_", cleaned).strip("._")
+    ext = ""
+    if "." in cleaned:
+        raw_ext = cleaned.rsplit(".", 1)[-1]
+        safe_ext = _SAFE_ASCII_FILENAME_RE.sub("", raw_ext)
+        if safe_ext:
+            ext = f".{safe_ext}"
+    if not ascii_fallback:
+        ascii_fallback = fallback
+    elif ext and not ascii_fallback.lower().endswith(ext.lower()):
+        ascii_fallback = f"{ascii_fallback}{ext}"
+
+    if all(32 <= ord(ch) < 127 and ch not in {'"', ";", "\\"} for ch in cleaned):
+        return f'attachment; filename="{cleaned}"'
+    encoded = quote(cleaned, safe="")
+    return f"attachment; filename=\"{ascii_fallback}\"; filename*=UTF-8''{encoded}"

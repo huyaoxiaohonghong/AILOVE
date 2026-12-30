@@ -53,11 +53,12 @@ function renderInline(escaped: string): string {
       `<a class="md-link" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`,
   )
 
-  // Obsidian / LLM Wiki 双括号互链 [[target]] 或 [[target|label]]（支持表格转义 \|）
+  // Obsidian / LLM Wiki 双括号互链 [[target]] 或 [[target|label]]（支持表格转义 \|，避免误切 &#39; 实体）
   out = out.replace(/\[\[([^\]\n]+)\]\]/g, (_m, rawInner: string) => {
     const cleaned = rawInner.replace(/\\\|/g, '|')
     const pipeIdx = cleaned.indexOf('|')
-    const rawTarget = (pipeIdx >= 0 ? cleaned.slice(0, pipeIdx) : cleaned).split('#')[0]?.trim() || ''
+    const targetWithAnchor = pipeIdx >= 0 ? cleaned.slice(0, pipeIdx) : cleaned
+    const rawTarget = targetWithAnchor.replace(/(?<!&)#.*$/, '').trim()
     const display = (pipeIdx >= 0 ? cleaned.slice(pipeIdx + 1) : cleaned).trim() || rawTarget
     if (!rawTarget) return _m
     return `<button type="button" class="md-wikilink" data-wikilink="${rawTarget}">${display}</button>`

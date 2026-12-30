@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import status
-from sqlalchemy import desc, select
+from sqlalchemy import desc, or_, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.core.exceptions import BusinessException
@@ -283,7 +283,24 @@ async def verify_and_consume_invite_code(raw_code: str) -> dict[str, Any]:
                 used_count=row.used_count,
                 expires_at=row.expires_at,
             )
-            row.used_count = int(row.used_count) + 1
+            now = datetime.now(UTC).replace(tzinfo=None)
+            upd = await session.execute(
+                update(InviteCode)
+                .where(
+                    InviteCode.id == row.id,
+                    InviteCode.is_active.is_(True),
+                    or_(InviteCode.max_uses == 0, InviteCode.used_count < InviteCode.max_uses),
+                    or_(InviteCode.expires_at.is_(None), InviteCode.expires_at > now),
+                )
+                .values(used_count=InviteCode.used_count + 1)
+            )
+            if int(upd.rowcount or 0) != 1:
+                await session.rollback()
+                raise BusinessException(
+                    "该邀请码使用次数已达上限或已失效",
+                    code=40308,
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
             await session.commit()
             await session.refresh(row)
             return _row_to_dict(row)

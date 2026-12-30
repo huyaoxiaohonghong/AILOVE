@@ -155,6 +155,7 @@ async def import_skill_bundle(
         visibility=vis,
         schema_md=str(parsed.get("schema_md") or ""),
         owner_scope=owner_scope,
+        role=role,
     )
     kb_id = int(kb["id"])
 

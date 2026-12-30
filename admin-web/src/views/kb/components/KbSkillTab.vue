@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { MagicStick, Reading } from '@/components/icons/nbIcons'
 import type { KBDetailResult, KBTestCitationItem, KBVisibility } from '@/api/kb'
+import { useAuthStore } from '@/stores/auth'
 
 const testQueryText = defineModel<string>('testQueryText', { required: true })
+const authStore = useAuthStore()
+const canPublishPublic = computed(() => authStore.hasPermission('kb:manage'))
 
 defineProps<{
   detail: KBDetailResult | null
@@ -64,7 +68,11 @@ const emit = defineEmits<{
         <el-form-item label="可见范围">
           <el-select v-model="skillForm.visibility" :disabled="!canManage" style="width: 224px">
             <el-option label="私有（仅自己可见调用）" value="private" />
-            <el-option label="公开（全平台与小程序可用）" value="public" />
+            <el-option
+              :label="canPublishPublic ? '公开（全平台与小程序可用）' : '公开（需平台知识库管理权限）'"
+              value="public"
+              :disabled="!canPublishPublic"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="SKILL.md">

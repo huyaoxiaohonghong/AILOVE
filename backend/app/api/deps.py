@@ -10,6 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.exceptions import BusinessException
 from app.core.permissions import has_permission
 from app.core.security import decode_access_token
+from app.services.auth_wechat_service import ensure_miniapp_user_active
 from app.services.rbac_service import get_role_meta
 from app.services.session_service import session_service
 
@@ -52,6 +53,8 @@ async def get_current_token_payload(
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
         payload["_session"] = session_info
+    elif payload.get("type") == "miniapp":
+        await ensure_miniapp_user_active(payload)
 
     return payload
 

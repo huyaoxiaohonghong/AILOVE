@@ -13,6 +13,7 @@ from app.db.mysql import get_session_factory
 from app.models.wechat_user import WechatUser
 from app.schemas.common import ok
 from app.schemas.user import WechatUserItem, WechatUserStatusUpdate
+from app.services.auth_wechat_service import set_miniapp_disabled_cache
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/users", tags=["管理端-小程序用户"])
@@ -103,7 +104,9 @@ async def update_wechat_user_status(
                     status_code=status.HTTP_404_NOT_FOUND,
                 )
             user.status = body.status
+            openid = str(user.openid or "")
             await session.commit()
+            await set_miniapp_disabled_cache(openid, disabled=(body.status == 0))
             return ok({"id": user.id, "status": user.status}, message="状态更新成功")
     except BusinessException:
         raise

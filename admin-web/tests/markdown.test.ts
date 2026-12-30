@@ -107,4 +107,12 @@ test('renderMarkdown parses YAML frontmatter chips and clickable Obsidian wikili
       '<button type="button" class="md-wikilink" data-wikilink="02-方法论与边界">方法论边界</button>',
     ),
   )
+
+  // 包含单引号的词条名与 #章节锚点不会因 &#39; HTML 实体被误截断
+  const aposHtml = renderMarkdown("详见 [[Don't Panic#section-1|别慌指南]]")
+  assert.ok(
+    aposHtml.includes(
+      '<button type="button" class="md-wikilink" data-wikilink="Don&#39;t Panic">别慌指南</button>',
+    ),
+  )
 })

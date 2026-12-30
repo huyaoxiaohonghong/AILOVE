@@ -927,6 +927,17 @@ async def _role_permissions(role: str) -> list[str]:
         return []
 
 
+async def _ensure_can_publish_public(role: str) -> None:
+    """校验当前角色是否具备发布全平台公开知识库/Skill 的管理权限（防止普通用户跨租户投毒公开 Skill）。"""
+    perms = await _role_permissions(role)
+    if not has_permission(perms, "kb:manage"):
+        raise BusinessException(
+            "仅拥有平台知识库管理权限的管理员可创建或发布公开知识库与 Skill",
+            code=40311,
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+
 async def _can_manage_kb(kb: dict[str, Any], owner_scope: str, role: str) -> bool:
     if kb["owner_scope"] == owner_scope:
         return True
@@ -970,7 +981,10 @@ async def _create_kb_record(
     visibility: str = "private",
     schema_md: str = "",
     owner_scope: str,
+    role: str = "user",
 ) -> dict[str, Any]:
+    if visibility == "public":
+        await _ensure_can_publish_public(role)
     clean_name = name.strip()[:100]
     if not clean_name:
         raise BusinessException("知识库名称不能为空", code=40075)
@@ -1059,6 +1073,8 @@ async def _publish_skill_record(
         )
 
     final_vis = visibility if visibility in {"private", "public"} else kb["visibility"]
+    if final_vis == "public":
+        await _ensure_can_publish_public(role)
     saved = await _repo_upsert_skill(
         kb_id,
         {

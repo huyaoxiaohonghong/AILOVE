@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.deps import get_current_miniapp_user
 from app.core.exceptions import BusinessException
+from app.core.rate_limit import rate_limit
 from app.db.mysql import get_session_factory
 from app.models.wechat_user import WechatUser
 from app.schemas.auth import MiniappProfileUpdateRequest, MiniappVerifyInviteRequest
@@ -139,13 +140,18 @@ async def update_miniapp_profile(
     return ok(prof, message="个人资料已更新")
 
 
-@router.post("/verify-invite", summary="核销小圈子内测邀请码并激活小程序 AI 权限")
+@router.post(
+    "/verify-invite",
+    summary="核销小圈子内测邀请码并激活小程序 AI 权限",
+    dependencies=[
+        Depends(rate_limit("verify_invite", limit=10, window_seconds=60, by_user=True))
+    ],
+)
 async def verify_miniapp_invite_code(
     req: MiniappVerifyInviteRequest,
     current_user: dict[str, Any] = Depends(get_current_miniapp_user),
 ):
     openid = str(current_user.get("openid", ""))
-    await invite_code_service.verify_and_consume_invite_code(req.invite_code)
     invite_required = await sys_config_service.get_bool(
         "registration.invite_code_required", default=False
     )
@@ -157,8 +163,10 @@ async def verify_miniapp_invite_code(
                 await session.execute(select(WechatUser).where(WechatUser.openid == openid))
             ).scalar_one_or_none()
             if user is not None:
-                user.invite_verified = True
-                await session.commit()
+                if not user.invite_verified:
+                    await invite_code_service.verify_and_consume_invite_code(req.invite_code)
+                    user.invite_verified = True
+                    await session.commit()
                 return ok(
                     {
                         "id": user.id,
@@ -172,9 +180,14 @@ async def verify_miniapp_invite_code(
                     },
                     message="邀请码核销成功，欢迎加入 AILOVE",
                 )
+    except BusinessException:
+        raise
     except (SQLAlchemyError, OSError) as exc:
         logger.debug("Miniapp invite DB update fallback: %s", exc)
 
+    cached_mem = _mem_miniapp_profiles.get(openid)
+    if not (cached_mem and cached_mem.get("invite_verified")):
+        await invite_code_service.verify_and_consume_invite_code(req.invite_code)
     prof = _fallback_profile(current_user, invite_required=invite_required)
     prof["invite_verified"] = True
     if openid:

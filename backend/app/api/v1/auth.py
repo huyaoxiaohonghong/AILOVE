@@ -85,7 +85,11 @@ async def register_by_email(req: EmailRegisterRequest, request: Request):
     return ok(result.model_dump(), message="注册成功")
 
 
-@router.post("/login", summary="统一账号密码登录（支持多点登录、24小时自动过期与防爆破锁定）")
+@router.post(
+    "/login",
+    summary="统一账号密码登录（支持多点登录、24小时自动过期与防爆破锁定）",
+    dependencies=[Depends(rate_limit("web_login", limit=60, window_seconds=60))],
+)
 async def web_login(req: AccountLoginRequest, request: Request):
     ip, ua = _extract_client_meta(request)
     result = await login_account(

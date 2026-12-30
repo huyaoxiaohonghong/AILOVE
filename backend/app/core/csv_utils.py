@@ -7,15 +7,21 @@ from typing import Any
 
 from fastapi.responses import Response
 
-# 防止 Excel / LibreOffice CSV 公式注入攻击（OWASP CSV Injection）
-_DANGEROUS_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+from app.core.network import build_content_disposition
+
+# 防止 Excel / LibreOffice / WPS CSV 公式注入攻击（OWASP CSV Injection，含前导空白/换行绕过防护）
+_DANGEROUS_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n", "|")
+_DANGEROUS_STRIPPED_PREFIXES = ("=", "+", "-", "@", "|")
 
 
 def sanitize_csv_cell(value: Any) -> str:
     if value is None:
         return ""
     text = str(value)
-    if text and text[0] in _DANGEROUS_PREFIXES:
+    if not text:
+        return ""
+    stripped = text.lstrip()
+    if text[0] in _DANGEROUS_PREFIXES or (stripped and stripped[0] in _DANGEROUS_STRIPPED_PREFIXES):
         return "'" + text
     return text
 
@@ -44,7 +50,7 @@ def build_csv_response(
         content=payload,
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="{safe_name}"',
+            "Content-Disposition": build_content_disposition(safe_name, fallback="export.csv"),
             "Cache-Control": "no-store",
         },
     )

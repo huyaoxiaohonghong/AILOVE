@@ -10,7 +10,9 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import Response
 
 from app.api.deps import get_current_token_payload
+from app.api.v1.ai.chat import _ensure_miniapp_invite_access
 from app.core.exceptions import BusinessException
+from app.core.network import build_content_disposition
 from app.core.rate_limit import rate_limit
 from app.schemas.common import ok
 from app.schemas.knowledge_base import (
@@ -24,10 +26,42 @@ from app.schemas.knowledge_base import (
     KBSkillUpdateRequest,
 )
 from app.services import kb_wiki_service
-from app.services.kb_file_parser import BundleFileEntry, extract_text_from_file, sanitize_rel_path
+from app.services.kb_file_parser import (
+    MAX_BUNDLE_FILES,
+    MAX_BUNDLE_ZIP_BYTES,
+    MAX_SINGLE_FILE_BYTES,
+    MAX_UNCOMPRESSED_BYTES,
+    BundleFileEntry,
+    extract_text_from_file,
+    sanitize_rel_path,
+)
 from app.services.llm_service import build_owner_scope
 
 router = APIRouter(prefix="/kb", tags=["LLM Wiki 知识库与 Skill"])
+
+
+async def _read_upload_bounded(
+    upload: UploadFile,
+    *,
+    max_bytes: int,
+    label: str,
+) -> bytes:
+    """按 64 KiB 流式分块读取上传文件并执行硬上限截断，保护 2C2G 容器不被超大上传撑爆内存。"""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            limit_mb = max(1, max_bytes // (1024 * 1024))
+            raise BusinessException(
+                f"{label}超过大小限制（最大 {limit_mb} MB）",
+                code=40072,
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _resolve_actor(current_user: dict[str, Any]) -> tuple[str, str]:
@@ -58,7 +92,8 @@ async def create_kb_base(
     req: KBBaseCreate,
     current_user: dict[str, Any] = Depends(get_current_token_payload),
 ):
-    owner_scope, _ = _resolve_actor(current_user)
+    await _ensure_miniapp_invite_access(current_user)
+    owner_scope, role = _resolve_actor(current_user)
     kb = await kb_wiki_service.create_kb(
         name=req.name,
         slug=req.slug,
@@ -67,6 +102,7 @@ async def create_kb_base(
         visibility=req.visibility,
         schema_md=req.schema_md,
         owner_scope=owner_scope,
+        role=role,
     )
     return ok(kb, message="LLM Wiki 知识库已创建")
 
@@ -122,7 +158,10 @@ async def upload_kb_sources(
     use_llm: bool = Form(default=True),
     current_user: dict[str, Any] = Depends(get_current_token_payload),
 ):
+    await _ensure_miniapp_invite_access(current_user)
     owner_scope, role = _resolve_actor(current_user)
+    if len(files) > MAX_BUNDLE_FILES:
+        raise BusinessException(f"单次最多上传 {MAX_BUNDLE_FILES} 个文件", code=40072)
     try:
         rel_paths = json.loads(rel_paths_json or "[]")
         if not isinstance(rel_paths, list):
@@ -131,9 +170,18 @@ async def upload_kb_sources(
         rel_paths = []
 
     entries: list[BundleFileEntry] = []
+    total_bytes = 0
     for idx, up in enumerate(files):
-        raw_bytes = await up.read()
         raw_name = up.filename or f"document_{idx + 1}.txt"
+        remain_budget = MAX_UNCOMPRESSED_BYTES - total_bytes
+        if remain_budget <= 0:
+            raise BusinessException("单次上传总体积超出 30 MB 限制", code=40072)
+        raw_bytes = await _read_upload_bounded(
+            up,
+            max_bytes=min(MAX_SINGLE_FILE_BYTES, remain_budget),
+            label=f"文件「{raw_name[:64]}」",
+        )
+        total_bytes += len(raw_bytes)
         rel_raw = str(rel_paths[idx]) if idx < len(rel_paths) and rel_paths[idx] else raw_name
         clean_rel = sanitize_rel_path(rel_raw)
         basename = posixpath.basename(clean_rel)
@@ -185,6 +233,7 @@ async def compile_kb_wiki(
     req: KBCompileRequest,
     current_user: dict[str, Any] = Depends(get_current_token_payload),
 ):
+    await _ensure_miniapp_invite_access(current_user)
     owner_scope, role = _resolve_actor(current_user)
     res = await kb_wiki_service.compile_sources_into_wiki(
         kb_id,
@@ -323,7 +372,9 @@ async def export_kb_skill_zip(
         content=zip_bytes,
         media_type="application/zip",
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Disposition": build_content_disposition(
+                filename, fallback="skill-bundle.zip"
+            ),
             "Cache-Control": "no-store",
         },
     )
@@ -344,22 +395,38 @@ async def import_kb_skill_bundle(
     use_llm: bool = Form(default=True),
     current_user: dict[str, Any] = Depends(get_current_token_payload),
 ):
+    await _ensure_miniapp_invite_access(current_user)
     owner_scope, role = _resolve_actor(current_user)
     zip_bytes: bytes | None = None
     file_entries: list[tuple[str, bytes]] = []
 
     if bundle_zip is not None and bundle_zip.filename:
-        zip_bytes = await bundle_zip.read()
+        zip_bytes = await _read_upload_bounded(
+            bundle_zip,
+            max_bytes=MAX_BUNDLE_ZIP_BYTES,
+            label="整包压缩文件",
+        )
     elif files:
+        if len(files) > MAX_BUNDLE_FILES:
+            raise BusinessException(f"单次导入文件数不能超过 {MAX_BUNDLE_FILES} 个", code=40072)
         try:
             rel_paths = json.loads(rel_paths_json or "[]")
             if not isinstance(rel_paths, list):
                 rel_paths = []
         except json.JSONDecodeError:
             rel_paths = []
+        total_bytes = 0
         for idx, up in enumerate(files):
-            raw_bytes = await up.read()
             fallback_name = up.filename or f"file_{idx + 1}.txt"
+            remain_budget = MAX_UNCOMPRESSED_BYTES - total_bytes
+            if remain_budget <= 0:
+                raise BusinessException("单次整包目录上传总体积超出 30 MB 限制", code=40072)
+            raw_bytes = await _read_upload_bounded(
+                up,
+                max_bytes=min(MAX_SINGLE_FILE_BYTES, remain_budget),
+                label=f"文件「{fallback_name[:64]}」",
+            )
+            total_bytes += len(raw_bytes)
             rel = str(rel_paths[idx]) if idx < len(rel_paths) and rel_paths[idx] else fallback_name
             file_entries.append((rel, raw_bytes))
     else:

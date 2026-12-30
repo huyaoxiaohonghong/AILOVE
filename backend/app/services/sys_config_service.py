@@ -9,8 +9,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from app.core.config import get_settings
 from app.core.crypto import decrypt_secret, encrypt_secret, mask_api_key
 from app.core.exceptions import BusinessException
+from app.core.network import validate_outbound_host, validate_outbound_url
 from app.db.mysql import get_session_factory
 from app.db.redis import cache_delete, cache_get_json, cache_set_json
 from app.models.sys_config import SysConfig
@@ -531,6 +533,14 @@ def _serialize_and_validate(spec: ConfigSpec, new_value: Any) -> str:
                 "SMTP 连接加密方式仅支持 ssl / starttls / none", code=40075
             )
         return normalized
+    if spec.key == "email.smtp_host" and text:
+        return validate_outbound_host(
+            text,
+            field_label="SMTP 服务器地址",
+            error_code=40081,
+            allow_private=get_settings().is_development,
+            resolve_dns=False,
+        )
     return text
 
 
@@ -781,6 +791,14 @@ async def batch_update_configs(updates: dict[str, Any], admin_id: int) -> dict[s
             else:
                 if len(raw_s) > 512:
                     raise BusinessException(f"配置项「{spec.label}」过长（最多 512 字符）", code=40073)
+                if k == "alert.webhook_url":
+                    raw_s = validate_outbound_url(
+                        raw_s,
+                        field_label="Webhook 机器人地址",
+                        error_code=40061,
+                        allow_private=False,
+                        resolve_dns=False,
+                    )
                 validated[k] = encrypt_secret(raw_s)
         else:
             validated[k] = _serialize_and_validate(spec, val)

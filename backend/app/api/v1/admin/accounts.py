@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -28,7 +29,7 @@ from app.services.auth_service import (
     get_dev_fallback_users,
     validate_password_strength,
 )
-from app.services.session_service import session_service
+from app.services.session_service import login_rate_limiter, session_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/accounts", tags=["管理端-平台用户分配与管理"])
@@ -80,8 +81,10 @@ async def list_accounts(
             rows = (await session.execute(stmt)).scalars().all()
 
             items = []
-            for row in rows:
-                online = await session_service.count_user_sessions(row.id)
+            online_counts = await asyncio.gather(
+                *(session_service.count_user_sessions(row.id) for row in rows)
+            )
+            for row, online in zip(rows, online_counts, strict=True):
                 items.append(
                     AccountItem(
                         id=row.id,
@@ -142,9 +145,11 @@ async def list_accounts(
         rows_mem.sort(key=lambda r: r["id"], reverse=True)
         total = len(rows_mem)
         page_rows = rows_mem[(page - 1) * page_size : page * page_size]
+        online_counts = await asyncio.gather(
+            *(session_service.count_user_sessions(r["id"]) for r in page_rows)
+        )
         items = []
-        for r in page_rows:
-            online = await session_service.count_user_sessions(r["id"])
+        for r, online in zip(page_rows, online_counts, strict=True):
             clean = {k: v for k, v in r.items() if k != "password_hash"}
             clean["online_sessions"] = online
             items.append(AccountItem(**clean).model_dump(mode="json"))
@@ -221,6 +226,8 @@ async def update_account_status(
                 raise BusinessException(
                     "目标用户不存在", code=40401, status_code=status.HTTP_404_NOT_FOUND
                 ) from exc
+            if item["role"] == "super_admin" and not body.is_active:
+                raise BusinessException("不允许禁用超级管理员账号", code=40031) from exc
             item["is_active"] = body.is_active
         else:
             raise BusinessException(
@@ -281,6 +288,7 @@ async def reset_account_password(
             ) from exc
 
     kicked = await session_service.revoke_all_sessions(user_id)
+    await login_rate_limiter.clear_failures(f"uid:{user_id}")
     return ok(
         {"id": user_id, "reset": True, "kicked_sessions": kicked},
         message="密码重置成功，原在线设备已自动下线",
@@ -293,10 +301,32 @@ async def kick_account_sessions(
     current_admin: dict[str, Any] = Depends(require_permissions("account:manage")),
 ):
     current_id = int(current_admin.get("sub", 0))
+    operator_role = str(current_admin.get("role", ""))
     if user_id == current_id:
         current_jti = str(current_admin.get("jti", ""))
         kicked = await session_service.revoke_other_sessions(user_id, keep_jti=current_jti)
         return ok({"id": user_id, "kicked_sessions": kicked}, message=f"已下线你的其他 {kicked} 台设备")
+
+    if operator_role != "super_admin":
+        settings = get_settings()
+        target_role = ""
+        try:
+            factory = get_session_factory()
+            async with factory() as session:
+                target_user = await session.get(User, user_id)
+                if target_user is not None:
+                    target_role = str(target_user.role or "")
+        except (SQLAlchemyError, OSError):
+            if settings.is_development and settings.ALLOW_DEV_FALLBACK_AUTH:
+                mem_target = get_dev_fallback_users().get(user_id)
+                if mem_target is not None:
+                    target_role = str(mem_target.get("role") or "")
+        if target_role == "super_admin":
+            raise BusinessException(
+                "无权强制下线超级管理员账号会话",
+                code=40301,
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
 
     kicked = await session_service.revoke_all_sessions(user_id)
     return ok({"id": user_id, "kicked_sessions": kicked}, message=f"已强制下线该用户的 {kicked} 台在线设备")

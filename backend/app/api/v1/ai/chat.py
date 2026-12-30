@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.deps import get_current_token_payload
 from app.core.exceptions import BusinessException
+from app.core.network import build_content_disposition
 from app.core.rate_limit import rate_limit
 from app.db.mysql import get_session_factory
 from app.models.wechat_user import WechatUser
@@ -253,7 +254,9 @@ async def export_my_love_journal(
         content=bundle["markdown"].encode("utf-8"),
         media_type="text/markdown; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="{bundle["filename"]}"',
+            "Content-Disposition": build_content_disposition(
+                bundle["filename"], fallback="ailove_journal.md"
+            ),
             "Cache-Control": "no-store",
         },
     )

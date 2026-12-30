@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Files, FolderOpened } from '@/components/icons/nbIcons'
 import type { KBVisibility } from '@/api/kb'
+import { useAuthStore } from '@/stores/auth'
 
 const visible = defineModel<boolean>('visible', { required: true })
 const mode = defineModel<'zip' | 'folder'>('mode', { required: true })
 const zipFile = defineModel<File | null>('zipFile', { required: true })
 const folderFiles = defineModel<File[]>('folderFiles', { required: true })
+const authStore = useAuthStore()
+const canPublishPublic = computed(() => authStore.hasPermission('kb:manage'))
 
 defineProps<{
   form: {
@@ -94,7 +97,11 @@ function onBundleFolderChange(e: Event) {
       <el-form-item label="可见性">
         <el-select v-model="form.visibility" style="width: 100%">
           <el-option label="私有（仅自己可调用）" value="private" />
-          <el-option label="公开（团队与小程序可调用）" value="public" />
+          <el-option
+            :label="canPublishPublic ? '公开（团队与小程序可调用）' : '公开（需平台知识库管理权限）'"
+            value="public"
+            :disabled="!canPublishPublic"
+          />
         </el-select>
       </el-form-item>
       <el-form-item label="未编译文档处理">

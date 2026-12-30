@@ -21,6 +21,7 @@ from app.services.kb_store import (
     _can_manage_kb,
     _can_read_kb,
     _create_kb_record,
+    _ensure_can_publish_public,
     _get_kb_detail_record,
     _mem_kbs,
     _mem_pages,
@@ -102,6 +103,7 @@ async def create_kb(
     visibility: str = "private",
     schema_md: str = "",
     owner_scope: str,
+    role: str = "user",
 ) -> dict[str, Any]:
     return await _create_kb_record(
         name=name,
@@ -111,6 +113,7 @@ async def create_kb(
         visibility=visibility,
         schema_md=schema_md,
         owner_scope=owner_scope,
+        role=role,
     )
 
 
@@ -121,6 +124,8 @@ async def get_kb_detail(kb_id: int, *, owner_scope: str, role: str) -> dict[str,
 async def update_kb(kb_id: int, patch: dict[str, Any], *, owner_scope: str, role: str) -> dict[str, Any]:
     await _require_kb(kb_id, owner_scope=owner_scope, role=role, write=True)
     clean_patch = {k: v for k, v in patch.items() if v is not None}
+    if clean_patch.get("visibility") == "public":
+        await _ensure_can_publish_public(role)
     updated = await _repo_update_kb(kb_id, clean_patch)
     assert updated is not None
     if "visibility" in clean_patch:
@@ -291,6 +296,8 @@ async def update_skill(
         raise BusinessException("Skill 不存在", code=40412, status_code=404)
     await _require_kb(int(skill["kb_id"]), owner_scope=owner_scope, role=role, write=True)
     clean_patch = {k: v for k, v in patch.items() if v is not None}
+    if clean_patch.get("visibility") == "public":
+        await _ensure_can_publish_public(role)
     updated = await _repo_update_skill(skill_id, clean_patch)
     assert updated is not None
     updated["kb_name"] = skill.get("kb_name", "")

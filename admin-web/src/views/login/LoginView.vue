@@ -227,6 +227,29 @@ async function handleCheckEmail() {
   }
 }
 
+const NON_ADMIN_ALLOWED_PREFIXES = ['/profile', '/ai-playground', '/knowledge-wiki']
+
+function sanitizeRedirectPath(raw: unknown, isAdmin: boolean): string {
+  const fallback = isAdmin ? '/dashboard' : '/profile'
+  if (typeof raw !== 'string') return fallback
+  const trimmed = raw.trim()
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    trimmed.startsWith('/login')
+  ) {
+    return fallback
+  }
+  if (!isAdmin) {
+    const allowed = NON_ADMIN_ALLOWED_PREFIXES.some(
+      (prefix) => trimmed === prefix || trimmed.startsWith(`${prefix}?`) || trimmed.startsWith(`${prefix}/`),
+    )
+    return allowed ? trimmed : '/profile'
+  }
+  return trimmed
+}
+
 async function submitAuthWithToken(scene: CaptchaScene, captchaToken: string) {
   submitting.value = true
   try {
@@ -243,13 +266,7 @@ async function submitAuthWithToken(scene: CaptchaScene, captchaToken: string) {
         res.user.role === 'super_admin' ||
         res.user.role === 'admin' ||
         res.user.role === 'operator'
-      const redirect =
-        typeof route.query.redirect === 'string' &&
-        (isAdmin || route.query.redirect === '/profile')
-          ? route.query.redirect
-          : isAdmin
-            ? '/dashboard'
-            : '/profile'
+      const redirect = sanitizeRedirectPath(route.query.redirect, isAdmin)
       await router.replace(redirect)
     } else {
       const res = await authStore.register({

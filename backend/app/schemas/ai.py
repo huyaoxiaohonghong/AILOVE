@@ -11,8 +11,8 @@ _DATA_IMAGE_URL_RE = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,[A-Za
 
 
 class ChatMessageItem(BaseModel):
-    role: str
-    content: str
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=8000)
 
 
 class ChatRequest(BaseModel):

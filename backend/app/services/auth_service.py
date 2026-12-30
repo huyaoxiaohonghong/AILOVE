@@ -41,6 +41,7 @@ from app.services.email_validator import email_trust_analyzer
 from app.services.session_service import login_rate_limiter, record_login_log
 
 logger = logging.getLogger(__name__)
+_DUMMY_PASSWORD_HASH = hash_password("ailove-timing-guard-dummy-2026")
 
 __all__ = [
     "_consume_captcha_or_raise",
@@ -406,28 +407,55 @@ async def login_account(
     acct = account.strip()
     acct_lower = acct.lower()
 
-    # 1. 登录防爆破锁定检查
-    locked, retry_secs = await login_rate_limiter.check_locked(acct_lower)
-    if locked:
-        mins = max(1, (retry_secs + 59) // 60)
-        raise BusinessException(
-            f"密码连续输错次数过多，账号已临时锁定，请约 {mins} 分钟后再试",
-            code=42901,
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        )
+    # 1. 归一化账号标识与登录防爆破锁定检查（阻断 Gmail 点号/+号别名及双键轮换绕过）
+    canonical_lookup = acct_lower
+    if "@" in acct_lower:
+        local, domain = acct_lower.split("@", 1)
+        clean_local = local.split("+", 1)[0]
+        if domain in {"gmail.com", "googlemail.com"}:
+            canonical_lookup = f"{clean_local.replace('.', '')}@gmail.com"
+        else:
+            canonical_lookup = f"{clean_local}@{domain}"
+
+    for lock_probe in dict.fromkeys((acct_lower, canonical_lookup)):
+        locked, retry_secs = await login_rate_limiter.check_locked(lock_probe)
+        if locked:
+            mins = max(1, (retry_secs + 59) // 60)
+            raise BusinessException(
+                f"密码连续输错次数过多，账号已临时锁定，请约 {mins} 分钟后再试",
+                code=42901,
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
 
     # 2. 滑动验证一次性票据校验（受系统配置动态控制）
     if await sys_config_service.get_bool("registration.slider_captcha_enabled", default=True):
         await _consume_captcha_or_raise(captcha_token, scene="login")
 
-    canonical_lookup = acct_lower
-    if "@" in acct_lower:
-        local, domain = acct_lower.split("@", 1)
-        if domain in {"gmail.com", "googlemail.com"}:
-            canonical_lookup = f"{local.replace('.', '')}@gmail.com"
+    async def _ensure_uid_not_locked(target_uid: int) -> None:
+        uid_locked, uid_retry = await login_rate_limiter.check_locked(f"uid:{target_uid}")
+        if uid_locked:
+            mins = max(1, (uid_retry + 59) // 60)
+            raise BusinessException(
+                f"密码连续输错次数过多，账号已临时锁定，请约 {mins} 分钟后再试",
+                code=42901,
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+    async def _clear_all_lock_keys(target_uid: int, email_val: str, username_val: str | None) -> None:
+        keys = {acct_lower, canonical_lookup, f"uid:{target_uid}"}
+        if email_val:
+            keys.add(email_val.strip().lower())
+        if username_val:
+            keys.add(username_val.strip().lower())
+        for k in keys:
+            if k:
+                await login_rate_limiter.clear_failures(k)
 
     async def _handle_wrong_password(target_uid: int | None) -> None:
-        fail_count, just_locked, remain = await login_rate_limiter.record_failure(acct_lower)
+        bucket_key = f"uid:{target_uid}" if target_uid is not None else canonical_lookup
+        fail_count, just_locked, remain = await login_rate_limiter.record_failure(bucket_key)
+        if bucket_key != canonical_lookup:
+            await login_rate_limiter.record_failure(canonical_lookup)
         reason = "触发防爆破锁定" if just_locked else "账号或密码错误"
         await record_login_log(
             user_id=target_uid,
@@ -504,8 +532,15 @@ async def login_account(
                     )
                 )
             ).scalar_one_or_none()
-            if user is None or not verify_password(password, user.password_hash):
-                await _handle_wrong_password(user.id if user else None)
+            if user is None:
+                # 恒定执行一次 bcrypt 计算，消除不存在账号的毫秒级时序枚举侧信道
+                verify_password(password, _DUMMY_PASSWORD_HASH)
+                await _handle_wrong_password(None)
+                raise AssertionError("unreachable")
+
+            await _ensure_uid_not_locked(int(user.id))
+            if not verify_password(password, user.password_hash):
+                await _handle_wrong_password(int(user.id))
                 raise AssertionError("unreachable")
 
             if not user.is_active:
@@ -524,7 +559,7 @@ async def login_account(
                 )
             await _validate_role_access(user.role, user.id)
 
-            await login_rate_limiter.clear_failures(acct_lower)
+            await _clear_all_lock_keys(int(user.id), user.email, user.username)
             user.last_login_at = datetime.now(UTC).replace(tzinfo=None)
             await session.commit()
             await record_login_log(
@@ -561,8 +596,13 @@ async def login_account(
                 matched = item
                 break
 
-        if matched is None or not verify_password(password, matched["password_hash"]):
-            await _handle_wrong_password(matched["id"] if matched else None)
+        if matched is None:
+            verify_password(password, _DUMMY_PASSWORD_HASH)
+            await _handle_wrong_password(None)
+            raise AssertionError("unreachable") from exc
+        await _ensure_uid_not_locked(int(matched["id"]))
+        if not verify_password(password, matched["password_hash"]):
+            await _handle_wrong_password(int(matched["id"]))
             raise AssertionError("unreachable") from exc
         if not matched["is_active"]:
             await record_login_log(
@@ -580,7 +620,7 @@ async def login_account(
             ) from exc
         await _validate_role_access(matched["role"], matched["id"])
 
-        await login_rate_limiter.clear_failures(acct_lower)
+        await _clear_all_lock_keys(int(matched["id"]), matched["email"], matched.get("username"))
         matched["last_login_at"] = datetime.now(UTC).replace(tzinfo=None)
         profile = UserProfile(
             id=matched["id"],

@@ -4,11 +4,13 @@ import json
 import logging
 import posixpath
 import re
+import time
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.core.exceptions import BusinessException
+from app.services import ai_usage_service
 from app.services.ai_config_service import resolve_runtime_config
 from app.services.ai_providers import get_provider_adapter
 from app.services.kb_file_parser import extract_wikilinks, slugify_text
@@ -151,14 +153,22 @@ async def _try_llm_ingest_source(
     source: dict[str, Any],
     index_md: str,
     config_id: int | None = None,
+    *,
+    owner_scope: str = "web:0",
+    role: str = "user",
 ) -> list[dict[str, Any]] | None:
-    """尝试调用已配置真实大模型按照 SCHEMA.md 编译源文档；失败时返回 None 回退确定性编译。"""
+    """尝试调用已配置真实大模型按照 SCHEMA.md 编译源文档（受每日 AI 配额守护）；失败时返回 None 回退确定性编译。"""
     cfg = await resolve_runtime_config(config_id=config_id)
     if not cfg.is_configured:
         return None
     adapter = get_provider_adapter(cfg.provider)
     if adapter is None:
         return None
+
+    await ai_usage_service.check_daily_quota(owner_scope, role)
+    user_type_part, _, raw_uid = owner_scope.partition(":")
+    uid_int = int(raw_uid) if raw_uid.isdigit() else 0
+    t0 = time.perf_counter()
 
     try:
         llm = adapter.build_chat_model(
@@ -193,6 +203,38 @@ async def _try_llm_ingest_source(
             )
         )
         ai_msg = await llm.ainvoke([sys_msg, human_msg])
+        latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
+        prompt_tok, comp_tok, total_tok = 0, 0, 0
+        usage_meta = getattr(ai_msg, "usage_metadata", None)
+        if isinstance(usage_meta, dict):
+            prompt_tok = int(usage_meta.get("input_tokens", 0) or 0)
+            comp_tok = int(usage_meta.get("output_tokens", 0) or 0)
+            total_tok = int(usage_meta.get("total_tokens", 0) or (prompt_tok + comp_tok))
+        else:
+            resp_meta = getattr(ai_msg, "response_metadata", None)
+            if isinstance(resp_meta, dict) and isinstance(resp_meta.get("token_usage"), dict):
+                tu = resp_meta["token_usage"]
+                prompt_tok = int(tu.get("prompt_tokens", 0) or 0)
+                comp_tok = int(tu.get("completion_tokens", 0) or 0)
+                total_tok = int(tu.get("total_tokens", 0) or (prompt_tok + comp_tok))
+        await ai_usage_service.record_usage(
+            owner_scope=owner_scope,
+            user_type=user_type_part or "web",
+            user_id=uid_int,
+            username=owner_scope,
+            session_id=f"kb_compile_{kb['id']}",
+            persona_id=None,
+            persona_name="LLM Wiki 编译器",
+            provider=cfg.provider,
+            model_name=cfg.model_name,
+            prompt_tokens=prompt_tok,
+            completion_tokens=comp_tok,
+            total_tokens=total_tok,
+            latency_ms=latency_ms,
+            is_stream=False,
+            is_mock=False,
+            call_status="success",
+        )
         _, text = adapter.extract_chunk_deltas(ai_msg)
         cleaned = text.strip()
         if cleaned.startswith("```"):
@@ -227,6 +269,8 @@ async def _try_llm_ingest_source(
                 }
             )
         return compiled or None
+    except BusinessException:
+        raise
     except Exception as exc:
         logger.warning("LLM Wiki compile fell back to deterministic parser: %s", exc)
         return None
@@ -330,7 +374,14 @@ async def compile_sources_into_wiki(
         try:
             drafts: list[dict[str, Any]] | None = None
             if use_llm:
-                drafts = await _try_llm_ingest_source(kb, src, running_index, config_id=config_id)
+                drafts = await _try_llm_ingest_source(
+                    kb,
+                    src,
+                    running_index,
+                    config_id=config_id,
+                    owner_scope=owner_scope,
+                    role=role,
+                )
                 if drafts:
                     mode_used = "llm"
             if not drafts:

@@ -277,6 +277,8 @@ async def reset_password_by_email(
             ) from exc
 
     revoked_count = await session_service.revoke_all_sessions(target_user_id)
+    await login_rate_limiter.clear_failures(f"uid:{target_user_id}")
+    await login_rate_limiter.clear_failures(analysis.canonical_email.lower())
     await login_rate_limiter.clear_failures(target_email.lower())
     if target_username:
         await login_rate_limiter.clear_failures(target_username.lower())

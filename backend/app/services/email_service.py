@@ -15,7 +15,9 @@ from typing import Any, Literal
 
 from fastapi import status
 
+from app.core.config import get_settings
 from app.core.exceptions import BusinessException
+from app.core.network import validate_outbound_host
 from app.db.redis import get_redis
 from app.services import sys_config_service
 
@@ -84,25 +86,37 @@ async def get_smtp_runtime_config() -> SmtpRuntimeConfig:
     )
 
 
+def _strip_crlf(value: str) -> str:
+    return (value or "").replace("\r", "").replace("\n", "").strip()
+
+
 def _send_smtp_sync(cfg: SmtpRuntimeConfig, msg: EmailMessage) -> None:
-    """同步执行 SMTP 邮件投递（由 asyncio.to_thread 调度）。"""
+    """同步执行 SMTP 邮件投递（由 asyncio.to_thread 调度，含出站主机 SSRF 校验）。"""
+    settings = get_settings()
+    safe_host = validate_outbound_host(
+        cfg.host,
+        field_label="SMTP 服务器地址",
+        error_code=40081,
+        allow_private=settings.is_development,
+        resolve_dns=True,
+    )
     timeout = 12
     try:
         if cfg.security == "ssl":
             ctx = ssl.create_default_context()
-            with smtplib.SMTP_SSL(cfg.host, cfg.port, timeout=timeout, context=ctx) as server:
+            with smtplib.SMTP_SSL(safe_host, cfg.port, timeout=timeout, context=ctx) as server:
                 server.login(cfg.username, cfg.password)
                 server.send_message(msg)
         elif cfg.security == "starttls":
             ctx = ssl.create_default_context()
-            with smtplib.SMTP(cfg.host, cfg.port, timeout=timeout) as server:
+            with smtplib.SMTP(safe_host, cfg.port, timeout=timeout) as server:
                 server.ehlo()
                 server.starttls(context=ctx)
                 server.ehlo()
                 server.login(cfg.username, cfg.password)
                 server.send_message(msg)
         else:
-            with smtplib.SMTP(cfg.host, cfg.port, timeout=timeout) as server:
+            with smtplib.SMTP(safe_host, cfg.port, timeout=timeout) as server:
                 if cfg.username and cfg.password:
                     server.login(cfg.username, cfg.password)
                 server.send_message(msg)
@@ -113,8 +127,10 @@ def _send_smtp_sync(cfg: SmtpRuntimeConfig, msg: EmailMessage) -> None:
             status_code=status.HTTP_502_BAD_GATEWAY,
         ) from exc
     except (smtplib.SMTPException, OSError, TimeoutError, ssl.SSLError) as exc:
+        logger.warning("SMTP delivery failed (host=%s port=%s): %s", safe_host, cfg.port, exc)
+        detail = f"：{exc}" if settings.is_development else f"（{type(exc).__name__}，请检查服务器地址、端口与加密方式）"
         raise BusinessException(
-            f"SMTP 邮件发送失败：{exc}",
+            f"SMTP 邮件发送失败{detail}",
             code=50210,
             status_code=status.HTTP_502_BAD_GATEWAY,
         ) from exc
@@ -196,9 +212,9 @@ async def send_email(
         )
 
     msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = formataddr((cfg.from_name, cfg.sender_email))
-    msg["To"] = to_email
+    msg["Subject"] = _strip_crlf(subject)
+    msg["From"] = formataddr((_strip_crlf(cfg.from_name), _strip_crlf(cfg.sender_email)))
+    msg["To"] = _strip_crlf(to_email)
     msg.set_content(text_body)
     msg.add_alternative(html_body, subtype="html")
 
